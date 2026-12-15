@@ -1,0 +1,25 @@
+.tr-shell{container-type:inline-size;display:grid;gap:var(--gap);min-width:0}
+.tr-shell .tr-columns{display:grid;grid-template-columns:minmax(244px,32%) minmax(0,1fr);gap:var(--gap);align-items:start}
+.tr-shell .tr-index{padding:14px;gap:8px}
+.tr-shell .tr-filters,.tr-shell .tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tr-shell [data-tr-list]{display:grid;gap:4px;max-height:clamp(300px,48vh,600px);overflow:auto;padding:2px 4px 2px 2px;grid-template-columns:minmax(0,1fr)}
+.tr-shell [data-tr-list] button{display:flex;align-items:center;text-align:left;gap:10px;padding:6px 8px}
+.tr-shell [data-tr-list] .face,.tr-shell .tr-editor .face{width:39px;height:39px;border-radius:10px;background:var(--paper);object-fit:cover;flex-shrink:0}
+.tr-shell [data-tr-list] small{display:block}
+.tr-shell [data-tr-list] i{margin-left:auto;color:var(--sea)}
+.tr-shell [data-tr-list] em,.tr-shell [data-tr-state]{font-size:12px;font-style:normal;color:var(--sea);background:var(--foam);padding:2px 7px;border-radius:7px}
+.tr-shell .tr-editor .face{width:54px;height:54px}
+.tr-shell .tr-editor form{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.tr-shell .tr-editor label{display:grid;gap:5px;min-width:0;color:var(--mute);font-size:12px}
+.tr-shell .tr-editor input,.tr-shell .tr-editor select{width:100%;font-size:14px}
+.tr-shell .tr-editor select:disabled{opacity:.45}
+.tr-shell .tr-skills{grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}
+.tr-shell aside{background:var(--light);padding:12px 14px;border-radius:10px}
+.tr-shell aside b{font-size:13px;color:var(--sea)}
+.tr-shell aside p{margin-top:4px;font-size:12px}
+@container (max-width:665px){
+  .tr-shell .tr-columns{grid-template-columns:minmax(0,1fr)}
+  .tr-shell [data-tr-list]{max-height:156px;grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr))}
+  .tr-shell .tr-index,.tr-shell .tr-editor,.tr-shell>.panel{padding:12px}
+  .tr-shell .tr-editor input,.tr-shell .tr-editor select,.tr-shell .tr-editor button{font-size:13px;padding-inline:7px}
+}

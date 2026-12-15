@@ -1,0 +1,123 @@
+/* Keep the information needed during a round above the plan editor. */
+body[data-page=home]{--gap:13px}
+body[data-page=home] #hero{height:0}
+body[data-page=home] #desk{margin-top:14px}
+body[data-page=home] #page{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+body[data-page=home] .panel{padding:16px;gap:11px;border-radius:13px}
+body[data-page=home] .panel h2{font-size:16px}
+body[data-page=home] #nav button{height:54px}
+body[data-page=home] .watching{background:var(--foam);border-color:var(--line);color:var(--sea)}
+.connection,.intelTitle,.intelActions,.feature,#connection,.follow,.readouts{display:flex;align-items:center}
+.connection,.intelTitle{justify-content:space-between;gap:8px}
+.connection{flex-wrap:wrap}
+#connection{gap:13px;text-align:left;padding:0 6px;background:none;border:0;min-height:42px}
+#connection i{width:9px;height:9px;border-radius:50%;background:#cc842f;box-shadow:0 0 0 5px #d18a241a;flex:none}
+#connection.synced i{background:#249063;box-shadow:0 0 0 5px #2598591c}
+#connection strong{font-size:15px}
+#connection small{display:block;overflow-wrap:anywhere}
+#connection:hover strong{text-decoration:underline;text-underline-offset:4px}
+#connection strong:after{content:'  ⓘ';font-size:12px;color:var(--mute)}
+.readouts{border-radius:13px;overflow:hidden;background:linear-gradient(115deg,var(--deep),var(--wave));padding:12px 8px;color:white;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(112px,1.12fr)}
+.readouts>button,.follow{padding:0 6px;background:none;color:white;border:none;border-right:1px solid #ffffff23;border-radius:0}
+.readouts>button:hover{background:#ffffff0a}
+.readouts small,.readouts strong{display:block}
+.readouts small{color:#e0eee9}
+.readouts strong{font-size:25px;line-height:1.26;letter-spacing:.01em}
+.readouts button:nth-child(2) strong,.readouts strong i{color:var(--gold)}
+.quickDamage{display:none}
+@media(max-width:745px){
+  .readouts>button.quickDamage{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;justify-content:space-between;gap:4px;border:none;border-top:1px solid #ffffff30;padding:7px 5px 0;margin-top:6px;font-size:12px}
+  .quickDamage b{color:var(--gold);font-size:15px}
+}
+.follow{border-right:0;flex-direction:column;gap:4px}
+.follow button{background:#ffffff0e;border-color:#ffffff50;color:white;padding:4px 10px;font-size:12px}
+.follow button:hover{background:#ffffff26}
+.intelGrid{display:grid;gap:var(--gap);grid-template-columns:repeat(3,minmax(0,1fr))}
+.intel{background:white;border-radius:13px;display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--line);padding:11px 17px 15px;box-shadow:0 2px 5px #11292106}
+.intel h3{font-size:15px;color:var(--sea)}
+.intel .plain{font-size:12px;padding:4px 0}
+.feature{gap:11px;min-height:49px;overflow-wrap:anywhere}
+.feature .face{height:46px;width:46px;background:var(--deep)}
+.feature strong{font-size:21px;display:block;line-height:1.35;letter-spacing:-.02em}
+.feature>div{min-width:0}
+.stackPick .feature strong{color:var(--sea)}
+.bossPick .feature strong{color:#a5582e}
+.intel p{line-height:1.55;color:var(--mute);font-size:13px}
+.intel p b{color:var(--ink)}
+.intel .placement{margin-top:-5px;font-size:12px}
+.intelActions{margin-top:auto;gap:6px;padding-top:3px}
+.intelActions button,.observations button,.matchLayout button{padding:5px 9px;font-size:12px}
+.matchLayout .slot{min-height:86px;padding:6px 3px}
+.scale{background:#f4e8e1;height:6px;border-radius:4px;overflow:hidden}
+.scale i{display:block;height:100%;background:linear-gradient(90deg,#af5637,#eab76e);border-radius:4px}
+.matchLayout{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr) minmax(315px,29%);grid-template-rows:auto auto 1fr auto;grid-template-areas:'obs track' 'team track' 'info track' 'finish track';align-items:start}
+.matchLayout>div{min-width:0}
+#observations{grid-area:obs}
+#tracking{grid-area:track}
+#roster{grid-area:team}
+#matchFields{grid-area:info}
+#finish{grid-area:finish}
+#tracking .tracklist{max-height:min(57vh,570px);overflow:auto}
+#tracking .facebtn{padding:0}
+#tracking .track button:not(.facebtn){padding:4px 7px}
+.fieldUnits button{padding:3px 7px 3px 3px}
+.fieldUnits .face{width:29px;height:29px}
+.advice{display:grid;gap:6px;border-bottom:1px solid var(--line);padding-bottom:13px}
+.advice .face{margin-right:6px;background:var(--deep)}
+@media(max-width:1000px){
+  .matchLayout{grid-template-columns:minmax(0,1fr) minmax(275px,35%);grid-template-areas:'obs track' 'team team' 'info info' 'finish finish'}
+  #tracking .tracklist{max-height:170px}
+  .intel{padding:9px 12px 13px}
+  body[data-page=home] #nav button{height:36px}
+  .intelActions{flex-wrap:wrap}
+  .feature strong{font-size:19px}
+  .feature .face{width:34px;height:34px}
+}
+@media(max-width:745px){
+  body[data-page=home] #desk{margin-top:8px}
+  body[data-page=home]{--gap:8px}
+  .matchLayout{display:flex;flex-direction:column;align-items:stretch}
+  .intelGrid{grid-template-columns:minmax(0,1fr)}
+  .intel{padding:8px 12px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+  .intelTitle,.intel p,.intel .scale{grid-column:1/-1}
+  .intelTitle{height:23px}
+  .intelTitle h3{font-size:14px}
+  .feature{gap:7px;min-height:36px}
+  .feature strong{font-size:17px}
+  .feature small{font-size:11px}
+  .intel .placement{margin:0}
+  .intel .intelActions{grid-column:2;grid-row:2;margin:0;display:grid;padding:0}
+  .intel .intelActions button{padding:3px 7px}
+  .intel p{font-size:12px}
+  .readouts{padding:9px 0;grid-template-columns:repeat(5,minmax(0,1fr));border-radius:9px}
+  .readouts button{padding:0 2px}
+  .readouts strong{font-size:18px}
+  .readouts small{font-size:11px}
+  .follow{grid-column:1/-1;flex-direction:row;justify-content:space-between;padding:6px 11px 0}
+  .follow button{font-size:11px;padding:2px 7px}
+  .connection{gap:6px}
+  .connection>.flex{flex:1 1 100%;justify-content:space-between;gap:3px}
+  .connection>.flex button{padding:5px 7px;font-size:12px}
+  #connection{width:100%;gap:9px;min-height:28px}
+  #connection span{display:flex;align-items:center;justify-content:space-between;gap:7px;flex:1}
+  #connection strong{font-size:13px;flex:none}
+  #connection small{font-size:11px;text-align:right}
+  #head .brand{font-size:14px}
+  .brand img{width:34px;height:34px}
+  #native .signal{display:none}
+  #native button{padding:4px 8px}
+  #head .wrap{padding-top:3px}
+  #head #nav button{font-size:12px;padding:0 8px;height:34px}
+  body[data-page=home] .panel{padding:12px}
+  body[data-page=home] .shop{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  body[data-page=home] .shop button{min-height:70px;padding:3px 0;gap:1px}
+  .shop button b{font-size:11px}
+  .shop button small{font-size:10px}
+}
+@media(max-width:355px){
+  .connection>.flex button{padding:4px;font-size:11px}
+  .wrap{width:calc(100% - 16px)}
+  .intel{padding:7px 9px}
+  #connection span{flex-wrap:wrap;gap:0}
+  .readouts small{font-size:10px}
+}

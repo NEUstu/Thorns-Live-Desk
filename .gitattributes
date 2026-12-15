@@ -1,0 +1,19 @@
+* text=auto
+*.md text eol=lf
+*.ps1 text eol=crlf
+*.cs text eol=lf
+*.js text eol=lf
+*.cjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.png binary
+*.ico binary
+*.webp binary
+*.onnx binary
+*.dll binary
+*.zip binary
+web/db.js linguist-generated=true
+assets/** linguist-vendored=true
+vision/** linguist-vendored=true
+data/** linguist-vendored=true

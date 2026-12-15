@@ -1,0 +1,98 @@
+/* The same variables are shared by the library, planner, ledger and live desk. */
+body[data-theme=thorns]{--paper:#f2efe9;--ink:#222329;--mute:#665f55;--line:#e3dacc;--light:#faf8f3;--sea:#805217;--foam:#fff2d3;--deep:#1c1c20;--wave:#394447;--gold:#ffc757;--trim:#ca953d;--cut:4px 15px 4px 15px;--motif:'✦';--secondary:#11615f}
+body[data-theme=lappland]{--paper:#efedf7;--ink:#2a2241;--mute:#665b7b;--line:#ded4ef;--light:#f9f6ff;--sea:#653fa4;--foam:#eee5ff;--deep:#211b33;--wave:#49316a;--gold:#e1c9ff;--trim:#a083ce;--cut:15px 3px;--motif:'◆';--secondary:#57318b}
+body[data-theme=texas]{--paper:#eaeef6;--ink:#172339;--mute:#5c6880;--line:#d4dded;--light:#f5f8fe;--sea:#314e7d;--foam:#e6eeff;--deep:#10182c;--wave:#354871;--gold:#ffb4ae;--trim:#b74756;--cut:6px;--motif:'♦';--secondary:#a7283c}
+body[data-theme=yato]{--paper:#e6f2f6;--ink:#102e3a;--mute:#456779;--line:#bed8e5;--light:#f3faff;--sea:#076485;--foam:#d9f5ff;--deep:#102f47;--wave:#166480;--gold:#99f3ff;--trim:#38b4dc;--cut:2px 18px 2px 2px;--motif:'ϟ';--secondary:#075a7b}
+body[data-theme=hongxue]{--paper:#f6edf0;--ink:#482831;--mute:#795461;--line:#ebcfda;--light:#fff7f8;--sea:#913256;--foam:#ffe6ed;--deep:#431d2a;--wave:#883b55;--gold:#ffe1b4;--trim:#d68299;--cut:17px;--motif:'✿';--secondary:#95304f}
+body[data-theme] :is(.panel,.intel,dialog,.readouts,.priorityRow){border-radius:var(--cut)}
+#head{border-bottom:2px solid var(--trim)}
+#head .brand small{display:block;line-height:1;color:var(--gold);font-size:10px;letter-spacing:.14em;text-align:left}
+#head .brand span{line-height:1.28}
+#head button{color:#eeeef2}
+#head .signal{color:#ebe8e3}
+#head #nav button{padding-inline:10px}
+#head .wrap{gap:10px}
+body[data-theme] #nav button.selected{color:var(--gold)}
+body[data-theme] .intel{position:relative;border-top:2px solid var(--trim)}
+body[data-theme=hongxue] :is(.intel,.notebook){border:3px double var(--trim)}
+body[data-theme=texas] .intel{border-top:1px solid var(--line);border-left:3px solid var(--trim)}
+body[data-theme=lappland] .intel{border-top:0;border-bottom:3px solid var(--trim)}
+body[data-theme=yato] .intel{border-top:2px solid var(--trim);border-right:2px solid var(--trim)}
+body[data-theme] .intelTitle h3:before{content:var(--motif);color:var(--trim);margin-right:7px}
+body[data-theme] .intelTitle h3{color:var(--ink)}
+body[data-theme] .stackPick .feature strong{color:var(--secondary)}
+body[data-theme] .bossPick .feature strong{color:var(--sea)}
+body[data-theme] .feature img,body[data-theme] .face{background:linear-gradient(150deg,var(--line),var(--light))}
+body[data-theme] .strategyPick .feature img{background:var(--deep)}
+body[data-theme] .scale{background:var(--line)}
+body[data-theme] .scale i{background:linear-gradient(90deg,var(--sea),var(--trim))}
+body[data-theme] .readouts{border:1px solid var(--trim);position:relative;background:linear-gradient(113deg,var(--deep) 20%,var(--wave))}
+body[data-theme] .readouts small{color:#f3f0ed}
+body[data-theme] .readouts strong{font-weight:750}
+body[data-theme] .readouts>button:first-child strong{color:var(--gold)}
+body[data-theme] .slot.free{border-color:var(--line)}
+body[data-theme] .hero-copy p{color:white}
+body[data-theme] .chosen{border-color:color-mix(in srgb,var(--trim) 64%,white)}
+body[data-theme] #desk .notebook{border-top:2px solid var(--trim);background:var(--light)}
+body[data-theme] .notebook p{white-space:pre-line}
+#sideRail{grid-area:track;display:grid;gap:var(--gap);min-width:0}
+#tracking{grid-area:auto}
+#tactical{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap)}
+#tactical .panel{padding:11px 16px;gap:6px}
+#tactical .panel p{line-height:1.5}
+#tactical button{font-size:12px;padding:4px 8px}
+.priorityRow,.carry,.promotion,.themeFocus{display:flex;align-items:center;gap:10px}
+.priorityRow{padding:9px 15px;background:var(--light);border:1px solid var(--line);border-left:4px solid var(--trim)}
+.priorityRow p{line-height:1.45}
+.priorityRow strong{font-size:15px}
+.priorityRow strong small{color:var(--secondary);font-weight:bold}
+.carry{gap:5px;color:var(--secondary);font-size:13px}
+.carry .face{width:25px;height:25px}
+.promotion{border-top:1px dashed var(--line);padding-top:9px;font-size:12px;overflow-wrap:anywhere}
+.promotion small{flex-shrink:0;color:var(--sea)}
+.actions button{padding:6px 10px}
+.actions button[data-go=egg]{color:var(--secondary);font-weight:750}
+.photoPreview{width:100%;max-height:56vh;object-fit:contain;border-radius:var(--cut);background:var(--deep)}
+.themeFocus{min-height:155px;padding:14px 6%;background:linear-gradient(112deg,var(--deep),var(--wave));border-radius:var(--cut);color:white;gap:24px;border:1px solid var(--trim)}
+.themeFocus img{width:min(40%,210px)}
+.themeFocus b{color:var(--gold)}
+.themeFocus p{color:white}
+.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.swatches button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;overflow:hidden;border-radius:var(--cut);font-size:12px}
+.swatches img{width:100%;aspect-ratio:1;object-fit:contain}
+.swatches small{font-size:11px}
+.swatches i{margin-top:auto;width:65%;height:4px;border-radius:3px}
+#themesHere .swatches{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.meme{background:var(--deep);color:var(--gold);border-radius:var(--cut);padding:16px;text-align:center}
+.meme img{width:min(60%,180px)}
+.meme p{color:white;margin-top:10px}
+@media(max-width:1190px){#head #nav button{padding-inline:6px}#head .brand{font-size:15px}}
+@media(max-width:1000px){.actions{flex-wrap:wrap}.actions button{font-size:12px;padding:5px 7px}#head .brand small{font-size:9px}}
+@media(max-width:745px){
+  #tactical{grid-template-columns:minmax(0,1fr)}
+  .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .actions button[data-go=snapshot]{grid-column:span 2}
+  .connection>.actions button{font-size:12px;padding:5px 2px}
+  #head #nav button{padding-inline:1px;font-size:11px;height:29px}
+  #head .wrap{gap:3px}
+  #head .brand{font-size:14px}
+  #sideRail #tracking .tracklist{max-height:250px}
+  .priorityRow{padding:7px 9px;gap:7px}
+  .priorityRow p{font-size:12px}
+  .priorityRow .face{width:33px;height:33px}
+  .priorityRow button{font-size:12px;padding:4px}
+  #tactical .panel{padding:9px 12px}
+  .swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .swatches button{font-size:11px}
+  .swatches img{width:74px;max-width:100%}
+  .themeFocus{min-height:115px;gap:10px}
+  .themeFocus h2{font-size:16px}
+  .carry{font-size:12px}
+  body[data-page=home] #nav button{height:28px}
+  .intel .carry{grid-column:1/-1}
+}
+@media(max-width:355px){
+  .connection>.actions button{font-size:11px}
+  #head #nav button{font-size:10px}
+  #head .brand{font-size:12px}
+}
