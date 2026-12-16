@@ -14,6 +14,10 @@ static class FieldReader {
         object model=T("LearningModel").GetMethod("LoadFromFilePath",new[]{typeof(string)}).Invoke(null,new[]{Path.Combine(folder,"sprite-model.onnx")});
         return Activator.CreateInstance(T("LearningModelSession"),model);
     });
+    public static void WarmUp(){
+        GC.KeepAlive(labels.Value);
+        GC.KeepAlive(session.Value);
+    }
     public static KeyValuePair<string,double> Infer(Bitmap pic,float x,float y,float w,float h) {
         var pixels=new byte[160*192*4];
         using(var window=new Bitmap(160,192)) {

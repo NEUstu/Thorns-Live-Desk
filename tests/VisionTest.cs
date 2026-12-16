@@ -31,6 +31,8 @@ class VisionTest {
         public int? upgrade{get;set;}
         public int? money{get;set;}
         public string scene{get;set;}
+        public bool starting{get;set;}
+        public string[] visiblePacts{get;set;}
         public string boss{get;set;}
         public string strategy{get;set;}
         public string strategySource{get;set;}
@@ -67,6 +69,8 @@ class VisionTest {
             foreach(var x in r.shop) Require(x.slot==slot++&&x.x>=0&&x.w>0&&x.x+x.w<=r.width,output);
         }else if(name=="opening.png"||name=="Vision-info-420-85.png"){
             Require(r.covenants.Length==26&&r.covenants.Count(c=>c.incomplete)==10&&r.boss=="假想敌：鳍"&&r.enemies.Length==3,output);
+            Require(r.visiblePacts.Length==0,output);
+            if(name=="opening.png")Require(r.starting,output);
         }else if(name=="Vision-user-ban-4-1920x1080.png"){
             var roster="真言 佩佩 鸿雪 森蚺 异客 至简 泡泡 莎草 艾丝黛尔 锏 圣聆初雪 凛御银灰 灵知 极光 耶拉 初雪 雪猎 角峰".Split(' ');
             Require(r.banned.OrderBy(n=>n).SequenceEqual(roster.OrderBy(n=>n)),output);
@@ -100,6 +104,14 @@ class VisionTest {
         Require(panel.enemyNames.Contains("重装防御者")&&panel.enemyNames.Contains("高能源石虫")&&!panel.enemyNames.Contains("源石虫"),"enemy list");
         var roster=TextFrame("可选角色","重装防御者","暴躁铁皮");
         Require(roster.enemyNames.Length==0&&roster.strategy=="","unrelated text");
+        var detail=TextFrame("对局详情","当前策略","强制休整","敌方领袖","矩兽","特训敌人·元素");
+        Require(!detail.starting&&detail.strategy=="band_prepfin"&&detail.boss=="矩兽"&&detail.enemies.Contains("特训敌人·元素"),"mid-game details");
+        var active=TextFrame("已激活盟约","精准","维多利亚","未激活盟约","伊比利亚");
+        Require(active.visiblePacts.Length==2&&active.visiblePacts.Contains("精准")&&active.visiblePacts.Contains("维多利亚"),"active covenants");
+        var list=TextFrame("本轮敌人","高能源石虫","重装防御者","矩兽");
+        Require(list.enemyNames.Length==3&&list.boss=="矩兽","enemy panel boss");
+        var multi=TextFrame("本轮敌人","矩兽","盐风主教昆图斯");
+        Require(multi.enemyNames.Length==2&&multi.boss=="","no unique leader");
     }
     static void Synthetic(){
         string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png");

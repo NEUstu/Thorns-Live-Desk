@@ -130,7 +130,7 @@ function mount(el,ctx){
       '<label>模组等级<select data-tr-field="rank">'+options([1,2,3],r.ranks[r.module])+'</select></label></div>':'<small>此干员没有可选模组。</small>')+
       '<div class="fl"><button type="button" class="plain bad" data-tr="delete" '+(!records[o.name]?'disabled':'')+'>删除档案</button>'+
       '<div class="flex"><button type="button" data-tr="revert">还原</button><button type="submit" class="primary">保存练度</button></div></div></form>'+
-      '<aside><b data-tr-effect></b><p>套用后，伤害试算会读取养成档位、潜能、信赖（最高计入 100%）、所选技能和模组。技能等级与专精仅存档，试算倍率按赛季数据。</p></aside>';
+      '<aside><b data-tr-effect></b><p>套用后，查DPS会读取养成档位、潜能、信赖（最高计入 100%）、所选技能和模组。技能等级与专精仅存档，试算倍率按赛季数据。</p></aside>';
     const form=q('.tr-editor form'),rank=form.querySelector('[data-tr-field="rank"]');
     function hints(){
       if(rank){

@@ -609,8 +609,18 @@ async function mount(container,context={}){
   }catch(e){container.textContent='无法读取伤害资料，请检查 data/damage.json。'+e.message;return}
   if(container.dataset.damage!==token||!container.isConnected)return;
   const api=create(db),{ops,gear,init,compute}=api;
-  const signature=JSON.stringify([context.lineup,context.bonds,context.strategy,context.round,context.target]);
-  let state=init(context),message='',exportRows=[];
+  const matchKey=c=>JSON.stringify([c.lineup,c.bonds,c.strategy,c.round,c.target,c.mode,c.bossProfile?.id,c.bossProfile?.core]);
+  let signature=matchKey(context);
+  function initialMatch(c){
+    const value=init(c),profile=c.bossProfile;
+    if(profile?.hp){
+      value.env.enemy=profile.id+(profile.core?'_2':'')+':0';
+      enemy(value.env);
+      Object.assign(value.env,{hp:profile.hp,def:profile.def,res:profile.res});
+    }
+    return value;
+  }
+  let state=initialMatch(context),message='',exportRows=[];
   const tabs={calc:'伤害计算',time:'时间轴',compare:'干员对比',gear:'装备对比',rank:'输出排行',data:'资料库'};
   const metrics={normalDps:'普攻 DPS',skillDps:'技能 DPS',cycle:'周期 DPS',actual:'实战估算 DPS',cumulative:'累计伤害'};
   const empty=init();
@@ -654,12 +664,15 @@ async function mount(container,context={}){
     const old=JSON.parse(localStorage.getItem(key));
     if(old?.source===signature)load(old);
     else if(old){load(old);synchronize()}
-  }catch{state=init(context)}
+  }catch{state=initialMatch(context)}
   function synchronize(){
-    const latest=init(context);
+    if(context.latestMatch)context=context.latestMatch();
+    signature=matchKey(context);
+    const latest=initialMatch(context);
     state.u=latest.u;state.team=latest.team;state.kits=[state.u.equipment.slice(),[]];
     state.env={...state.env,bonds:latest.env.bonds,fromTeam:latest.env.fromTeam,strategy:latest.env.strategy};
-    message='已同步编队、装备和当前盟约。';
+    for(const key of ['mode','enemy','hp','def','res','air','eliteEnemy','weight'])state.env[key]=latest.env[key];
+    message='已同步本局'+(context.bossProfile?.hp?' · '+context.bossProfile.name:'');
   }
   const button=(text,name,cls='')=>'<button type="button" data-act="'+html(name)+'" class="'+cls+'">'+html(text)+'</button>';
   const select=(label,path,value,options)=>'<label><span>'+label+'</span><select data-key="'+path+'">'+options.map(([v,l])=>'<option value="'+html(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+html(l)+'</option>').join('')+'</select></label>';
@@ -866,7 +879,7 @@ async function mount(container,context={}){
         fold('敌人与战斗条件',environment('env',env),'opponent',true)+fold('策略与盟约',alliances(m),'bonds')+
         row(button('加入对比','copy'),button('重置参数','reset'))+'</div><div class="dm-right">'+results(m)+'</div></div>';
     }else body=tab==='rank'?ranking():tab==='data'?records():comparison(tab==='gear');
-    shell.innerHTML='<header>'+nav+row(button('同步编队','sync'),button('导入','open'),button('配置 JSON','json'),button('结果 CSV','csv'),
+    shell.innerHTML='<header>'+nav+row('<button type="button" class="dm-main" data-go="meta">从夯到拉</button>',button('同步本局','sync'),button('导入','open'),button('配置 JSON','json'),button('结果 CSV','csv'),
       '<input type="file" accept=".json,.csv" hidden>')+'</header><div role="status">'+html(message)+'</div>'+body;
     for(const el of shell.querySelectorAll('details'))if(Object.hasOwn(opened,el.dataset.fold))el.open=opened[el.dataset.fold];
     try{localStorage.setItem(key,serialize())}catch{shell.querySelector('[role=status]').textContent='无法自动保存，请导出 JSON 备份。'}
@@ -894,7 +907,7 @@ async function mount(container,context={}){
       case 'teamPick':state.u={...clone(state.team[+val]),bench:false};state.query='';break;
       case 'enemy':state.env.enemy=val;enemy(state.env);state.tab='calc';break;
       case 'sync':synchronize();break;
-      case 'reset':state=init(context);break;
+      case 'reset':state=initialMatch(context);break;
       case 'open':shell.querySelector('[type=file]').click();return;
       case 'json':download(serialize(),'json');return;
       case 'csv':download(csv(exportRows),'csv');return;

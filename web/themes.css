@@ -1,4 +1,7 @@
-/* The same variables are shared by the library, planner, ledger and live desk. */
+body[data-theme=thorn2]{--paper:#ebedf7;--ink:#192147;--mute:#565d79;--line:#cdd4ed;--light:#f6f7ff;--sea:#3148ac;--foam:#e3eaff;--deep:#11162f;--wave:#303b83;--gold:#ffdb8b;--trim:#697ee2;--cut:4px 18px 4px 4px;--motif:'✧';--secondary:#3848ac}
+body[data-theme=thorn2] :is(.readouts,.themeFocus,#hero){background:radial-gradient(circle at 92% 30%,#4455ac55,transparent 40%),linear-gradient(120deg,#101733,#283578)}
+body[data-theme=thorn2] .intel{border-left:3px double var(--trim);border-top:1px solid var(--line)}
+body[data-theme=thorn2] .intelTitle h3:before{color:var(--secondary)}
 body[data-theme=thorns]{--paper:#f2efe9;--ink:#222329;--mute:#665f55;--line:#e3dacc;--light:#faf8f3;--sea:#805217;--foam:#fff2d3;--deep:#1c1c20;--wave:#394447;--gold:#ffc757;--trim:#ca953d;--cut:4px 15px 4px 15px;--motif:'✦';--secondary:#11615f}
 body[data-theme=lappland]{--paper:#efedf7;--ink:#2a2241;--mute:#665b7b;--line:#ded4ef;--light:#f9f6ff;--sea:#653fa4;--foam:#eee5ff;--deep:#211b33;--wave:#49316a;--gold:#e1c9ff;--trim:#a083ce;--cut:15px 3px;--motif:'◆';--secondary:#57318b}
 body[data-theme=texas]{--paper:#eaeef6;--ink:#172339;--mute:#5c6880;--line:#d4dded;--light:#f5f8fe;--sea:#314e7d;--foam:#e6eeff;--deep:#10182c;--wave:#354871;--gold:#ffb4ae;--trim:#b74756;--cut:6px;--motif:'♦';--secondary:#a7283c}
@@ -57,7 +60,10 @@ body[data-theme] .notebook p{white-space:pre-line}
 .themeFocus img{width:min(40%,210px)}
 .themeFocus b{color:var(--gold)}
 .themeFocus p{color:white}
-.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.themeFocus .outfit{margin-left:auto;width:clamp(40px,13%,88px);border-radius:var(--cut);background:#ffffff1a;border:1px solid #ffffff50}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.swatches strong{white-space:normal;line-height:1.35}
+.swatches button{white-space:normal}
 .swatches button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;overflow:hidden;border-radius:var(--cut);font-size:12px}
 .swatches img{width:100%;aspect-ratio:1;object-fit:contain}
 .swatches small{font-size:11px}

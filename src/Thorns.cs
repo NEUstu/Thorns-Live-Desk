@@ -37,7 +37,7 @@ partial class ThornsWindow:Form {
     int interval=350,epoch=0,hideCode=83,scanCode=66;
     DateTime lastMark;
     readonly Stopwatch clock=Stopwatch.StartNew();
-    long nextRead,frame;
+    long nextRead,frame,nextPanel;
     bool autoDock=true,dockDecided;
     string pending="",problem="";
     int failures;
@@ -113,8 +113,19 @@ partial class ThornsWindow:Form {
         }
         base.WndProc(ref m);
     }
+    static void Preload(Action prepare){
+        // Initialise only resources. No image from the game is taken before
+        // the interface has explicitly enabled automatic capture.
+        Task.Run(()=>{
+            try{prepare();}
+            catch(Exception ex){Debug.WriteLine(ex.GetBaseException().Message);}
+        });
+    }
     async void Boot(object sender,EventArgs args){
         try{
+            Preload(Vision.WarmUpOcr);
+            Preload(Vision.WarmUp);
+            Preload(FieldReader.WarmUp);
             await Task.Run(()=>Gallery.Restore(root));
             var env=await CoreWebView2Environment.CreateAsync(null,reviewing?Path.Combine(root,"cache","profile"):
                 local);
@@ -189,7 +200,7 @@ partial class ThornsWindow:Form {
         var area=game.Bounds;
         if(game.Handle!=previousWindow){
             previousWindow=game.Handle;Game.StopCapture();
-            epoch++;nextRead=0;failures=0;problem="";hud.Clear();boardVisible=false;
+            epoch++;nextRead=nextPanel=0;failures=0;problem="";hud.Clear();boardVisible=false;
             Emit("session",null);
         }
         if(!dockDecided&&autoDock&&continuous&&game.Front&&area.Width>0&&WindowState!=FormWindowState.Minimized){
@@ -245,9 +256,9 @@ partial class ThornsWindow:Form {
             }
         }catch(Exception ex){Emit("error",ex.Message);}
     }
-    static object Analyze(Bitmap shot){
+    static object Analyze(Bitmap shot,bool inspectPanels){
         var codec=new JavaScriptSerializer{MaxJsonLength=8000000};
-        var result=codec.Deserialize<Dictionary<string,object>>(codec.Serialize(Vision.Run(shot)));
+        var result=codec.Deserialize<Dictionary<string,object>>(codec.Serialize(Vision.Run(shot,inspectPanels)));
         var scene=(string)result["scene"];
         if(scene=="shop"||scene=="board"){
                 var notes=new List<string>();
@@ -255,7 +266,11 @@ partial class ThornsWindow:Form {
                     var m=MapReader.Identify(shot);
                     if(!String.IsNullOrEmpty(m))result["map"]=m;
                 }catch(Exception){notes.Add("地图识别不可用，请手动选择地图");}
-                try{string[] visible;result["counts"]=LayerReader.Identify(shot,out visible);result["visiblePacts"]=visible;}
+                try{
+                    string[] visible;
+                    result["counts"]=LayerReader.Identify(shot,out visible);
+                    if(visible.Length>0)result["visiblePacts"]=visible;
+                }
                 catch(Exception){notes.Add("无法读取顶栏层数");}
                 try{
                     var units=FieldReader.Identify(shot,scene=="shop");
@@ -306,14 +321,16 @@ partial class ThornsWindow:Form {
             if(live&&!game.Ready)throw new InvalidOperationException(game.Reason);
             long started=clock.ElapsedMilliseconds;
             nextRead=started+interval;
+            bool inspectPanels=!auto||started>=nextPanel;
+            if(auto&&inspectPanels)nextPanel=started+900;
             var view=Rectangle.Empty;
             long captureMs=0;
             var result=await Task.Run(()=>{
                 using(var bmp=live?Game.Capture(game.Bounds):new Bitmap(input)){
                     captureMs=clock.ElapsedMilliseconds-started;
                     view=Vision.Viewport(bmp);
-                    if(view.Size==bmp.Size)return Analyze(bmp);
-                    using(var cropped=bmp.Clone(view,System.Drawing.Imaging.PixelFormat.Format32bppArgb))return Analyze(cropped);
+                    if(view.Size==bmp.Size)return Analyze(bmp,inspectPanels);
+                    using(var cropped=bmp.Clone(view,System.Drawing.Imaging.PixelFormat.Format32bppArgb))return Analyze(cropped,inspectPanels);
                 }
             });
             if(ticket!=epoch||IsDisposed||auto&&!continuous)return;
@@ -348,7 +365,7 @@ partial class ThornsWindow:Form {
         for(int n=0;n<400&&report=="null";n++){await Task.Delay(200);report=await w.ExecuteScriptAsync("window.resultQA||null");}
         if(report=="null")report=await w.ExecuteScriptAsync("document.body.innerText.slice(0,900)");
         File.WriteAllText(Path.Combine(f,"report.json"),report);
-        foreach(string name in new[]{"home","tide","board","plan","damage","library","training","themes","mini"}){
+        foreach(string name in new[]{"home","tide","board","plan","damage","library","training","meta","boss","themes","mini"}){
             if(name=="mini")ClientSize=new Size(D(392),D(795));
             await w.ExecuteScriptAsync("window.displayQA?.('"+name+"')");
             await Task.Delay(480);

@@ -27,18 +27,19 @@ REQUIRED = DLLS | DOCS | {
     'docs/images/thorns-original.png', 'assets/thorns.png',
     'web/index.html', 'web/author.json', 'web/themes.js', 'web/insight.js',
     'web/dashboard.js', 'web/live.js', 'web/app.js', 'web/db.js',
+    'web/meta.js', 'web/meta.css', 'web/boss.js', 'web/boss.css', 'tools/meta.md', 'tools/boss.md',
     'data/damage.json', 'data/maps.json', 'data/opening.png',
     'vision/sprite-model.onnx', 'vision/sprite-model-classes.json',
     'vision/portraits.json', 'vision/maps.json', 'vision/layers.json',
     'vision/names.json', 'vision/intel.json', 'tests/ui.js',
     'tests/Vision-field-411-m06-duplicates.png', 'credits/WebView2.txt',
     'credits/Stronghold-license', 'credits/Hongxue-license'
-} | {'assets/themes/' + n + '.png' for n in ('lappland', 'texas', 'yato', 'hongxue')}
+} | {'assets/themes/' + n + '.png' for n in ('lappland', 'texas', 'yato', 'hongxue', 'thorn2')}
 
 # Only reviewed artwork and public regression fixtures are accepted as images.
 ALLOWED = re.compile(
-    r'assets/(?:thorns|themes/(?:lappland|texas|yato|hongxue))\.png|'
-    r'docs/images/(?:board|home|mini|tide|themes|thorns-original)\.png|'
+    r'assets/(?:thorns|themes/(?:lappland|texas|yato|hongxue|thorn2))\.png|'
+    r'docs/images/(?:board|home|mini|tide|themes|meta|boss|thorns-original)\.png|'
     r'credits/[^/]+|data/(?:opening\.png|[\w.-]+\.json)|'
     r'resources/gallery-\d{2}\.zip|src/[\w.-]+\.cs|'
     r'vision/[\w.-]+\.(?:json|onnx)|web/[\w.-]+\.(?:html|js|css|json)|'
@@ -116,7 +117,7 @@ def check_source(source):
 
 def portable(source):
     files = {name: raw for name, raw in source.items()
-             if name in DLLS | DOCS | {'.gitattributes', 'tools/damage.md'} or
+             if name in DLLS | DOCS | {'.gitattributes', 'tools/damage.md', 'tools/meta.md', 'tools/boss.md'} or
              name.startswith(('assets/', 'web/', 'vision/', 'data/', 'credits/',
                               'resources/', 'docs/', 'tests/'))}
     for name in (EXE, ICON):

@@ -23,7 +23,7 @@ document.addEventListener('error',e=>{
   }
 },true);
 const names=(s,n)=>s.includes(n)?s.filter(x=>x!==n):[...s,n];
-const tabs={home:'本局',library:'图鉴',plan:'阵容规划',board:'站位棋盘',tide:'叠层计算器',damage:'伤害试算',training:'养成',history:'战绩',help:'设置'};
+const tabs={home:'本局',library:'图鉴',plan:'阵容规划',board:'站位棋盘',tide:'叠层计算器',damage:'查DPS',training:'养成',history:'战绩',help:'设置'};
 const descriptions={
   home:['卫戍协议助手','追踪商店、核对禁用，随回合切换目标编队。'],
   library:['盟约档案','查看普通和精锐特质、转职配方、策略与敌人。'],
@@ -31,21 +31,26 @@ const descriptions={
   plan:['阵容规划','设置关键干员和目标盟约，搜索当前局的可用路线。'],
   board:['站位棋盘','按地图和回合推演敌人路线，调整面向与站位。'],
   tide:['盟约叠层计算器','空弦、霍尔海雅、陨星　/　逐笔核对战斗与休整收益。'],
-  damage:['伤害与 DPS 试算','用当前编队的装备、盟约与层数对比技能表现。'],
+  damage:['查DPS','对比主 C、技能循环和装备收益。'],
   history:['对局记录','查看各回合资金、阵容和近期通关表现。'],
   help:['助手设置','快捷键、窗口、识别选项与数据来源。']
 };
 const types={ops:'干员',gear:'装备',strategies:'策略',pacts:'盟约',bosses:'领袖',enemies:'敌人'};
 const roleNames={damage:'输出',tank:'承伤',support:'辅助',economy:'经济',stack:'叠层'};
 const initial=()=>({q:'',pact:'',tier:0,role:'',only:false,marked:false,ban:false});
-let s=api.blank(),book=[],historyLog=[],prefs={hideKey:83,scanKey:66,delay:350,liveVersion:1,watchLive:true,follow:true,casts:10,horizon:30,core:false,zoom:100,overlay:true,continuousPanel:false,autoRoster:false,autoRecord:false,autoBuy:false,attention:[],tracked:[],theme:'thorns',autoDock:true},savedUndo=[];
+let s=api.blank(),book=[],historyLog=[],prefs={hideKey:83,scanKey:66,delay:350,liveVersion:2,watchLive:true,follow:true,casts:10,horizon:30,core:false,zoom:100,overlay:false,continuousPanel:false,autoRoster:false,autoRecord:false,autoBuy:false,attention:[],tracked:[],theme:'thorns',autoDock:true},savedUndo=[];
 let tab='home',kind='ops',filter=initial(),sys={},latest=null,staged=null,toastTimer,attached=false,stable=null,readCount=0,previewTeam=null,day='0',filterMode='all';
 const storeKey='thorns.s2',clone=x=>structuredClone(x);
 
 try{
   const data=JSON.parse(localStorage.getItem(storeKey));
-  if(data){s=api.sanitize(data.match);book=data.book;historyLog=data.history;prefs={...prefs,...data.prefs};if(!data.prefs?.liveVersion&&prefs.delay===2400)prefs.delay=350}
+  if(data){
+    s=api.sanitize(data.match);book=data.book;historyLog=data.history;prefs={...prefs,...data.prefs};
+    if(!data.prefs?.liveVersion&&prefs.delay===2400)prefs.delay=350;
+    if((data.prefs?.liveVersion||0)<2){prefs.overlay=false;prefs.liveVersion=2}
+  }
 }catch{}
+prefs.watchLive=true;
 if(!Object.hasOwn(portraits,prefs.theme))prefs.theme="thorns";
 function save(){
   try{localStorage.setItem(storeKey,JSON.stringify({match:s,book,history:historyLog,prefs}))}
@@ -57,6 +62,7 @@ function toast(t){
   toastTimer=setTimeout(()=>box.hidden=true,4200);
 }
 function dialog(title,html,large=false){
+  if(photo&&!html.includes('class="photoPreview"'))discardPhoto();
   q('#notice').hidden=true;
   dlg.className=large?'large':'';
   dlg.innerHTML=`<div class="fl modal-top"><h2>${str(title)}</h2>${b('close','×','','plain')}</div><div class="modal-body">${html}</div><div class="feedback" hidden></div>`;
@@ -71,12 +77,17 @@ function apply(patch,repaint=true,remember=true){
   const n=api.sanitize({...s,...patch});
   if(remember){savedUndo.push(s);if(savedUndo.length>35)savedUndo.shift()}
   s=n;save();if(repaint)render();
+  refreshBossPanel();
 }
 const currentWatch=()=>api.watch(s,book.filter(x=>prefs.tracked.includes(x.id)));
 const lookup=(id,cat)=>DB[cat].find(o=>o.name===id||o.id===id);
 function overlay(payload){
   if(!sys.game)return toast('未发现游戏窗口，请先打开明日方舟。');
   send('overlay',{overlay:api.project(payload)});toast('切回游戏可查看 28 秒站位投影。');
+}
+function damageContext(){
+  const {state}=snapshot();
+  return {...ctx(),...state,bonds:api.bonds(state),bossProfile:Boss.read(state.boss,state.mode,prefs.core),latestMatch:damageContext};
 }
 function ctx(){
   return {...clone(s),db:DB,bonds:api.bonds(s),toast,download,overlay,apply:patch=>{
@@ -114,7 +125,7 @@ function render(){
   if(tab==='tide')Ledger.mount(el,ctx());
   if(tab==='training')Training.mount(el,ctx());
   if(tab==='plan'||tab==='board')Planner.mount(el,ctx(),tab);
-  if(tab==='damage')Promise.resolve(Damage.mount(el,ctx())).catch(e=>toast(e.message));
+  if(tab==='damage')Promise.resolve(Damage.mount(el,damageContext())).catch(e=>toast(e.message));
   host();
 }
 function activeRow(bonds){
@@ -129,7 +140,7 @@ function tracking(){
     <div class="progress"><i style="width:${100*done/Math.max(1,watch.length)}%"></i></div>
     <div class="tracklist">${watch.map(x=>`<div class="fl track ${x.have>=x.total?'done':''}">
       ${b('info',face(x.name),x.name,'facebtn')}<div class="grow"><strong>${x.key?'★ ':''}${x.name}</strong><small>${s.bans.includes(x.name)?'本局禁用':str(x.source)}</small></div>
-      ${b('minus','−',x.name)}<span>${x.have}/${x.total}</span>${b('plus','＋',x.name)}${b('skip','×',x.name,'plain','取消追踪')}</div>`).join('')||'<p class="empty">将干员加入编队，或在图鉴单独追踪干员和装备。商店识别后会框出目标。</p>'}</div>
+      ${b('minus','−',x.name)}<span>${x.have}/${x.total}</span>${b('plus','＋',x.name)}${b('skip','×',x.name,'plain','取消追踪')}</div>`).join('')||'<p class="empty">将干员加入编队，或在图鉴单独追踪干员和装备。商店刷到时在助手里高亮。</p>'}</div>
     <div class="fl">${b('markAll','恢复追踪','','plain')}${b('options','候选与升本')}${b('phases','回合阶段')}</div></section>`;
 }
 function matchFields(){
@@ -164,7 +175,7 @@ function home(){
       <div class="fl"><small>${deployed.length?'点击头像调整精锐、装备及主算对象':'选择空位上阵，或载入一套示例'}</small><div class="flex">${!deployed.length?b('demo','叠层示例','','plain'):b('page','站位与朝向','board')}${b('page','规划阵容 →','plan','primary')}</div></div>
       <hr><div class="fl"><h3>盟约进度</h3>${b('goals','＋ 设定目标','','plain')}</div>
       <div class="flex badges">${activeRow(bonds)||'<small>上阵后显示激活人数。点盟约可编辑层数。</small>'}</div>
-      <div class="fl"><small>${Object.values(bonds).filter(p=>p.active).length} 个已激活</small><div class="flex">${b('page','叠层计算器','tide')}${b('page','伤害试算 →','damage')}</div></div>
+      <div class="fl"><small>${Object.values(bonds).filter(p=>p.active).length} 个已激活</small><div class="flex">${b('page','叠层计算器','tide')}${b('page','查DPS →','damage')}</div></div>
     </section>
     </div>
   <div id="matchFields">${matchFields()}</div>
@@ -239,7 +250,8 @@ function inspect(cat,o,i=-1){
   }
   if(cat==='enemies'||cat==='bosses'){
     html=`<p>${text(o.description)}</p>${(o.abilities||o.abilityList||[]).map(x=>'<p>'+text(x)+'</p>').join('')}`;
-    if(cat==='bosses')html=`<div class="fl">${b('setBoss','设为本局领袖',n,'primary')}<strong>${str(o.hp?.find(r=>r.mode===s.mode)?.hp?.toLocaleString()||'—')} HP</strong></div>`+html+`<details><summary>各难度血量与隐秘核心</summary>${(o.hp||[]).map(x=>`<div class="fl"><span>${str(x.name)}</span><b>${x.hp?.toLocaleString()}　${x.coreHp?.toLocaleString()||''}</b></div>`).join('')}</details>`;
+    if(cat==='bosses')html=bossControls(n)+Boss.panel(n,s.mode,prefs.core)+b('setBoss','设为本局领袖',n,'primary')+
+      `<details><summary>技能详情</summary>${html}</details><details><summary>各难度血量 / 隐秘核心</summary>${(o.hp||[]).map(x=>`<div class="fl"><span>${str(x.name)}</span><b>${x.hp?.toLocaleString()}　${Boss.canCore(n,x.mode)?x.coreHp.toLocaleString():''}</b></div>`).join('')}</details>`;
     else html=`<strong>生命 ${o.hp}　攻击 ${o.atk}　防御 ${o.def}　法抗 ${o.res}</strong>`+html;
   }
   dialog(n,html,cat==='ops');
@@ -343,7 +355,7 @@ function showRead(){
   dialog((r.source==='example'?'演示 · ':'')+'识别结果',`<p>${str(summary(r))}</p>
     ${r.strategy?'<p>已选策略　'+str(lookup(r.strategy,'strategies')?.name||'未识别')+'</p>':choices.length?'<p>策略候选　'+words(choices)+'</p>':''}
     ${r.visiblePacts?.length?'<p>顶栏盟约　'+words(r.visiblePacts)+'</p>':''}
-    <strong>${str(r.boss||'未识别领袖')}</strong><p>敌人　${words([...new Set([...(r.enemies||[]),...(r.enemyNames||[])])])}</p>
+    <strong>${str(r.boss||'未识别领袖')}</strong>${r.boss?Boss.panel(r.boss,s.mode,prefs.core,true):''}<p>敌人　${words([...new Set([...(r.enemies||[]),...(r.enemyNames||[])])])}</p>
     <h3>不完整盟约</h3><p>${words(r.covenants.filter(x=>x.incomplete))}</p>
     <h3>禁用干员</h3><p>${words(r.banned)}</p>
     <p>回合 ${fmt(r.round)}　资金 ${fmt(r.money)}　等级 ${fmt(r.level)}　升级价 ${fmt(r.upgrade)}　${str(r.map)}</p>
@@ -398,10 +410,13 @@ function receive(r,source,info={}){
       hint:Math.abs(r.width/r.height-16/9)>.06?'建议改用 16∶9 窗口，保持客户区完整':'请打开商店或对局信息 · '+(info.ms||0)+' ms'};
     updateConnection();
     if(reading.useful){
+      if(reading.newGame){
+        savedUndo=[];lastLive=prior;enemyFrame=waveChoice=queuedRead=lastField=null;stable=staged=null;readCount=0;
+      }
       selection=reading.candidates;
-      const keep=lastLive&&r.scene!=='opening'&&r.scene!=='shop'&&r.scene!=='board'&&(!r.round||r.round===lastLive.round);
-      lastLive=keep?{...lastLive,shop:[],...(r.enemyNames?.length?{enemyNames:r.enemyNames}:{}),strategy:r.strategy||lastLive.strategy}:r;
-      if(r.enemyNames?.length)enemyFrame={round:r.round||s.round,names:r.enemyNames};
+      lastLive=Live.merge(lastLive,r);
+      if(r.units?.some(u=>!u.bench&&u.confidence>=85))lastField={round:r.round||s.round,units:r.units};
+      if(r.enemyNames?.length)enemyFrame={round:r.round||lastLive?.round||s.round,names:r.enemyNames};
       if(r.round&&enemyFrame?.round!==r.round)enemyFrame=null;
     }
   }
@@ -414,13 +429,10 @@ function receive(r,source,info={}){
     for(const reminder of s.upgrades.filter(x=>x.round===(r.round||s.round)&&x.level>(r.level||s.level))){
       boxes.push({x:.02,y:.13,w:0,h:0,key:true,text:'终端提醒 · 升至 '+reminder.level+' 级'});
     }
-    const priority=r.shop.length?projections().buy.shop.find(o=>o.affordable!==false):null;
     for(const card of r.shop){
       const desired=wants.find(x=>x.name===card.name&&x.have<x.total);
-      const maybe=ops.has(card.name)&&!s.bans.includes(card.name)&&api.tags(card).some(n=>s.goals.includes(n));
-      const top=priority?.name===card.name;
-      if((!desired&&!maybe&&!top)||s.skip.includes(card.name))continue;
-      boxes.push({x:card.x/r.width,y:card.y/r.height,w:card.w/r.width,h:card.h/r.height,key:top||!!desired?.key,text:(top?'优先叠层':desired?.key?'关键':desired?'追踪':'可抓')+' · '+card.name});
+      if(!desired||s.skip.includes(card.name))continue;
+      boxes.push({x:card.x/r.width,y:card.y/r.height,w:card.w/r.width,h:card.h/r.height,key:!!desired.key,text:card.name});
     }
     send('overlay',{overlay:{board:false,paths:[],boxes}});
   }
@@ -447,6 +459,7 @@ function receive(r,source,info={}){
   if(readCount===2&&staged?.sig===sig){patch.owned={...(patch.owned||s.owned),[staged.name]:(s.owned[staged.name]||0)+1};staged=null}
   if(Object.keys(patch).some(k=>JSON.stringify(s[k])!==JSON.stringify(patch[k])))apply(patch,false,false);
   presentLive();
+  if(dlg.open&&q('#burstStats'))updateBurst();
 }
 function records(){
   const rows=historyLog.filter(x=>(day==='0'||Date.now()-x.time<86400000*(+day))&&(filterMode==='all'||x.mode.includes(filterMode)));
@@ -472,10 +485,10 @@ function settings(){
     <div id="themesHere">${themeStrip()}</div>
     <div class="fl">${b('themes','主题预览')}${b('editNotes','留言与推广')}</div>
     <p>截图分享　Ctrl + Shift + S　${sys.snapKey?'已注册':'可使用本局页按钮'}</p>
-    ${flag('watchLive',prefs.watchLive,'自动识别游戏画面，记住开关状态')}
+    ${flag('watchLive',prefs.watchLive,'自动同步（重启助手时开启）')}
     ${flag('autoDock',prefs.autoDock,'首次切回游戏时自动展开置顶侧栏')}
     ${flag('follow',prefs.follow,'用实况阵容和顶栏读数试算，保留手动编队')}
-    ${flag('overlay',prefs.overlay,'标记商店中的目标与同盟约卡')}
+    ${flag('overlay',prefs.overlay,'游戏内标记追踪卡和升本提醒')}
     ${flag('continuousPanel',prefs.continuousPanel,'休整期按识别阵容投影建议与候选路线')}
     ${flag('autoRoster',prefs.autoRoster,'连续两次识别一致时增加干员购买进度')}
     ${flag('autoBuy',prefs.autoBuy,'按资金和卡位变化推测装备购买（实验）')}
@@ -483,9 +496,9 @@ function settings(){
     <hr><h3>特别关注</h3><p>${prefs.attention.map(n=>b('attention',n+' ×',n)).join('')||'从图鉴中选择干员或盟约添加。'}</p>
     ${b('backup','导出本机数据')}<label class="file">恢复备份<input type="file" id="backupFile" accept=".json"></label>
     </div><div class="panel guide"><h2>边玩边用</h2>
-    <h3>01　开局</h3><p>窗口化打开 PC 客户端，停在「确认本局信息」。自动识别默认开启，切回游戏后即可读取，也可以按 Ctrl + Alt + ${String.fromCharCode(prefs.scanKey)} 单次识别。优先读取指定的游戏窗口。仅在窗口采集不可用时，要求游戏或助手处于前台且画面无遮挡。点击本局页顶部状态可查看诊断。开局名单较长时手动滚动，连续读取会合并禁用信息。</p>
-    <h3>02　规划与追踪</h3><p>点本局空位或图鉴上阵，点击已选干员设置精锐与装备。规划页搜索目标并采用分阶段阵容。追踪清单按回合切换，点加减号修正。首帧读数旁有小点，单项连续两帧一致后自动写入。画框可能有延时，请以游戏为准。</p>
-    <h3>03　休整和结算</h3><p>在棋盘上选择地图与模式，调整站位后投影，返回游戏查看。投影按标准 16:9 相机估计。叠层计算器可独立试算，或点「读取当前编队」。试算取决于战斗条件和技能模型。打完一局请在本局页结算并确认胜负。</p>
+    <h3>开局</h3><p>进入「确认本局信息」就会同步。禁用名单太长时往下滚。点顶部状态看最近一帧。</p>
+    <h3>抓牌</h3><p>看本局的选购清单，想追的牌点「追踪」。阵容没定就看「从夯到拉」。数字旁有小点表示还在等第二帧。</p>
+    <h3>决战</h3><p>点领袖看机制，查 DPS 看主 C。打完记胜负，战绩榜按本机记录统计。</p>
     <h3>数据与隐私</h3><p>本机保存阵容、追踪和历史。截图识别使用 Windows 中文 OCR 和本地图像特征。连续识别在内存内处理游戏截图。助手不连游戏进程，不自动购买或移动干员。导入公开攻略链接时才请求森空岛，外部资料链接由浏览器打开。</p>
     <div class="flex">${[['PRTS 规程','https://prts.wiki/w/卫戍协议·规程'],['路标档案馆','https://www.lubiao.wiki/'],['专项叠层参考','https://soillayer.github.io/garrison-stack-calculator/muguizifenxiao/#sources'],['活动表','https://github.com/Kengxxiao/ArknightsGameData/blob/master/zh_CN/gamedata/excel/activity_table.json']].map(([n,url])=>`<a target="_blank" href="${url}">${n} ↗</a>`).join('')}</div></div></div>`;
 }
@@ -499,7 +512,11 @@ function choices(k){
   <hr>${b('close','完成','','primary')}`);
 }
 function startNew(outcome){
-  if(outcome!=='drop')historyLog.unshift({...clone(s),outcome,time:Date.now()});
+  if(outcome!=='drop'){
+    const field=prefs.follow&&lastField?.round===s.round?lastField:null;
+    const record=Live.project(api,s,field).state;
+    historyLog.unshift({...clone(record),outcome,time:Date.now()});
+  }
   savedUndo=[];latest=null;clearFeed();s=api.blank();
   prefs.tracked=[];send('clear');save();go('home');toast('新局已就绪');
 }
@@ -530,6 +547,7 @@ async function act(a,v=''){
     case 'diagnose':diagnostic();break;
     case 'editRound':q('#matchFields').scrollIntoView({behavior:'smooth',block:'center'});q('#matchFields input')?.focus({preventScroll:true});break;
     case 'recommend':showAdvice();break;
+    case 'meta':await Meta.open();break;
     case 'wave':showWave();break;
     case 'suggest':showBuy();break;
     case 'group':waveChoice={key:waveKey(snapshot().state),id:v};showWave();presentLive(true);break;
@@ -541,7 +559,7 @@ async function act(a,v=''){
     case 'liveBoard':await realBoard(latest,false);break;
     case 'liveProject':overlay(liveView);break;
     case 'enemy':inspect('enemies',lookup(v,'enemies'));break;
-    case 'close':dlg.close();break;
+    case 'close':discardPhoto();dlg.close();break;
     case 'applyRead':apply(api.readPatch(s,latest,v==='merge'));go('home');break;
     case 'readCounts':{
       const rows=Object.entries(latest.counts).filter(([n])=>DB.pacts.some(x=>x.name===n));
@@ -610,8 +628,7 @@ async function act(a,v=''){
     case 'useStrategy':apply({strategy:v});dlg.close();break;
     case 'strategy':inspect('strategies',lookup(v,'strategies'));break;
     case 'setBoss':apply({boss:v});dlg.close();break;
-    case 'boss':dialog('本局领袖',label('模拟难度',pick('mode',s.mode,DB.modes.map(m=>[m.id,m.name])))+
-      '<div class="flex">'+DB.bosses.map(o=>b('bossDetails',face(o.enemyId,'bosses')+o.name,o.name,s.boss===o.name?'chosen':'')).join('')+'</div>'+b('setBoss','清除领袖'));break;
+    case 'boss':showBossPanel();break;
     case 'bossDetails':inspect('bosses',lookup(v,'bosses'));break;
     case 'economy':{
       const f=api.forecast(s,historyLog);
@@ -696,6 +713,7 @@ function addGear(i,v){
 }
 function change(t){
   const [k,j]=(t.dataset.field||'').split(':'),v=t.type==='checkbox'?t.checked:t.value;
+  if(k==='bossCore'){prefs.core=v;save();refreshBossPanel();render();return}
   if(k==='skin'){
     (prefs.outfits??={})[j]=v;save();render();
     const img=dlg.querySelector('.profile img');if(img)img.outerHTML=face(j);return;
@@ -713,7 +731,10 @@ function change(t){
   if(Object.hasOwn(prefs,k)){
     prefs[k]=['hideKey','scanKey','zoom','delay','horizon','casts'].includes(k)?+v:v;
     if(k==='casts')prefs.casts=Math.min(999,Math.max(0,Math.round(+v||0)));
-    if(k==='watchLive')send('watch',{enabled:v,delay:prefs.delay});
+    if(k==='watchLive'){
+      metric=lastObservation=stable=staged=null;readCount=0;
+      send('watch',{enabled:v,delay:prefs.delay});
+    }
     if(k==='autoDock')send('autoDock',{enabled:v});
     if(k==='hideKey'||k==='scanKey')send('keys',{hideKey:prefs.hideKey,scanKey:prefs.scanKey});
     if(k==='zoom')send('zoom',{zoom:+v});

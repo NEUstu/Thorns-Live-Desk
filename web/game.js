@@ -106,22 +106,25 @@ function createMatch(db){
     const words=arr(data.lines).map(l=>String(l.text||'').replace(/\s/g,''));
     const mode=db.modes.find(x=>words.some(t=>t===x.name));
     if(mode)patch.mode=mode.id;
-    const known=db.strategies.filter(x=>words.some(t=>t.replace(/^(?:本局|当前)?策略[：:]?/,'')===x.name));
+    const selected=/^(?:本局|当前|已选|已选择|携带|使用中|生效中)策略[为是]?[：:]?/;
+    const known=db.strategies.filter(x=>words.some(t=>t.replace(selected,'')===x.name));
     if(db.strategies.some(t=>t.id===data.strategy))patch.strategy=data.strategy;
-    else if(known.length===1&&words.some(t=>/^(本局|当前|已选)策略/.test(t))&&
-      !words.some(t=>/选择策略|可选策略|策略选择/.test(t)))patch.strategy=known[0].id;
+    else if(known.length===1&&words.some(t=>selected.test(t))&&!data.strategyCandidates?.length&&
+      !words.some(t=>/选择策略|可选策略|策略选择|挑选策略|更换策略|策略候选/.test(t.replace('已选择策略','已选策略'))))
+      patch.strategy=known[0].id;
     if(data.round>0&&data.round<=30)patch.round=data.round;
     for(const k of ['money','level','upgrade'])if(data[k]!=null&&Number.isFinite(data[k]))patch[k]=data[k];
     if(data.level===6||data.level!=null&&data.level!==s.level&&data.upgrade==null)patch.upgrade=null;
     if(patch.money!=null&&!(String(patch.round||s.round) in s.bank))patch.bank={...s.bank,[patch.round||s.round]:patch.money};
     if(data.boss)patch.boss=data.boss;
     if(data.map)patch.map=data.map;
-    if(data.enemies?.length)patch.enemies=data.enemies;
-    if(words.some(t=>/敌人列表|敌方情报|本回合敌人|敌人信息/.test(t))){
-      const detected=db.enemies.filter(x=>words.includes(x.name)).map(x=>x.name);
-      if(detected.length)patch.enemies=names([...s.enemies.filter(t=>t.startsWith('特训敌人')), ...detected]);
+    if(data.enemies?.length)patch.enemies=names([...(merge?s.enemies:[]),...data.enemies]);
+    if(data.enemyNames?.length||words.some(t=>/敌人列表|敌方情报|本回合敌人|敌人信息|本轮敌人|敌人一览/.test(t))){
+      const visible=data.enemyNames?.length?data.enemyNames:words;
+      const detected=db.enemies.filter(x=>visible.includes(x.name)).map(x=>x.name);
+      if(detected.length)patch.enemies=names([...(patch.enemies||s.enemies).filter(t=>t.startsWith('特训敌人')), ...detected]);
     }
-    if(data.covenants?.length)patch.incomplete=names([...(merge?s.incomplete:[]),...data.covenants.filter(x=>x.incomplete).map(x=>x.name)]);
+    if(data.covenants?.length)patch.incomplete=names([...(merge&&data.covenants.length<pacts.size?s.incomplete:[]),...data.covenants.filter(x=>x.incomplete).map(x=>x.name)]);
     if(data.banned?.length)patch.bans=names([...(merge?s.bans:[]),...data.banned]);
     return patch;
   }

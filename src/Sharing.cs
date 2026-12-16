@@ -18,7 +18,7 @@ partial class ThornsWindow {
         string file;
         switch(name) {
             case "thorns":file="assets/thorns.png";break;
-            case "hongxue":case "texas":case "yato":case "lappland":
+            case "thorn2":case "hongxue":case "texas":case "yato":case "lappland":
                 file="assets/themes/"+name+".png";break;
             default:return;
         }

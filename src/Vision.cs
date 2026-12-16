@@ -27,6 +27,8 @@ public sealed class Vision
     readonly HashSet<string> training = new HashSet<string>();
     readonly List<string> strategyCandidates=new List<string>();
     readonly List<string> enemyNames=new List<string>();
+    readonly List<string> activePacts=new List<string>();
+    bool starting;
     string strategy="",strategySource="";
     string scene="unknown", boss="", map="";
     int? round, level, money, upgrade;
@@ -137,7 +139,16 @@ public sealed class Vision
         }
     }
 
-    Vision(Bitmap source) {
+    public static void WarmUp() {
+        GC.KeepAlive(intel.Value);
+        GC.KeepAlive(pictures.Value);
+        GC.KeepAlive(glyphs.Value);
+        GC.KeepAlive(labels.Value);
+    }
+    public static void WarmUpOcr() {
+        using(var blank=new Bitmap(320,180))Ocr.Words(blank);
+    }
+    Vision(Bitmap source,bool inspectPanels) {
         width=source.Width;height=source.Height;
         using(var resized=width==W&&height==H?null:new Bitmap(W,H,PixelFormat.Format32bppRgb)) {
             var image=resized??source;
@@ -154,6 +165,17 @@ public sealed class Vision
             if(!ReadShop()) {
                 lines.AddRange(Ocr.Words(image));
                 Classify();
+            } else if(inspectPanels) {
+                // Some detail panels leave the currency and shop cards exposed.
+                var overlay=Ocr.Words(image);
+                if(overlay.Any(l=>Regex.IsMatch(l.text,"策略|盟约|敌方|敌人|领袖|出怪|本局信息|对局详情|敌情"))) {
+                    lines.AddRange(overlay);
+                    if(overlay.Any(l=>Regex.IsMatch(l.text,"确认本局|核心[明盟]约|附加[明盟]约|对局详情|本局禁用干员"))){
+                        cards.Clear();
+                        money=round=level=upgrade=null;
+                        Classify();
+                    }
+                }
             }
             ReadIntel();
         }
@@ -233,15 +255,20 @@ public sealed class Vision
         }
         return found;
     }
+    const string EnemyHeading="敌人列表|敌方情报|本回合敌人|敌人信息|敌方单位|敌情一览|敌人种类|敌人详情|敌方信息|敌人情报|敌人一览|本轮敌人|出怪预览|敌方阵容|本回合敌方单位";
+    const string ChosenStrategy="(?:本局|当前|已选|已选择|携带|使用中|生效中)策略[为是]?";
     void ReadIntel() {
         var words=lines.Select(l=>Token(l.text)).ToArray();
         string all=String.Join("|",words);
-        bool selecting=Regex.IsMatch(all,"选择策略|策略选择|可选策略|挑选策略|更换策略|策略候选");
+        starting=scene=="opening"&&all.Contains("确认本局信息")&&
+            (all.Contains("准备就绪")||all.Contains("已就绪")||all.Contains("13确认本局信息"));
+        bool selecting=Regex.IsMatch(all,"(?<!已)选择策略|策略选择|可选策略|挑选策略|更换策略|策略候选");
         if(all.Contains("策略")){
             var current=new List<string>();
+            bool label=words.Any(w=>Regex.IsMatch(w,"^"+ChosenStrategy+"$"));
             foreach(var entry in intel.Value.strategies) {
                 string name=Token(entry.name);
-                bool marked=words.Any(w=>Regex.Replace(w,@"^(?:本局|当前|已选|携带|使用中)策略[为是]?","")==name&&w!=name);
+                bool marked=words.Any(w=>Regex.Replace(w,"^"+ChosenStrategy,"")==name&&(label||w!=name));
                 if(marked)current.Add(entry.id);
                 if(marked||words.Any(w=>w==name||w=="策略"+name||w=="可选策略"+name||w=="选择策略"+name))
                     strategyCandidates.Add(entry.id);
@@ -256,9 +283,28 @@ public sealed class Vision
             strategy=StrategyIcon();
             if(strategy!="")strategySource="icon";
         }
-        if(!Regex.IsMatch(all,"敌人列表|敌方情报|本回合敌人|敌人信息|敌方单位|敌情一览|敌人种类|敌人详情"))return;
+        // The list of covenants in the opening menu includes inactive entries.
+        // Only a panel explicitly reporting active covenants can supplement the HUD.
+        bool active=false;
+        foreach(var word in words) {
+            if(Regex.IsMatch(word,"未激活|待激活|未生效|已失效|可用盟约|未达成|核心盟约|附加盟约|未解锁|不完整"))active=false;
+            bool heading=Regex.IsMatch(word,"^(?:当前|本局)?(?:已激活|已生效|生效中|激活中)盟约");
+            if(heading)active=true;
+            if(active||word.EndsWith("已激活")){
+                var candidate=Regex.Replace(word,"^(?:当前|本局)?(?:已激活|已生效|生效中|激活中)盟约|已激活$|[0-9]+层?$","");
+                if(db.covenants.Contains(candidate)&&!activePacts.Contains(candidate))activePacts.Add(candidate);
+            }
+        }
+        bool listed=Regex.IsMatch(all,EnemyHeading);
+        bool leaderPanel=Regex.IsMatch(all,"敌方领袖|本局领袖|领袖信息|领袖详情|领袖预览|本局信息|对局详情");
+        if(leaderPanel||listed||starting) {
+            var leaders=db.bosses.Where(b=>words.Any(w=>w==Token(b)||Regex.Replace(w,"^(?:敌方领袖|本局领袖|领袖信息|领袖详情|领袖预览)","")==Token(b))).ToArray();
+            if(leaders.Length==1)boss=leaders[0];
+            if(leaders.Length>1)boss="";
+        }
+        if(!listed)return;
         foreach(var word in words){
-            string key=Regex.Replace(word,@"^(敌人列表|敌方情报|本回合敌人|敌人信息|敌方单位|敌情一览|敌人种类|敌人详情|敌方领袖)","");
+            string key=Regex.Replace(word,"^("+EnemyHeading+"|敌方领袖)","");
             string name=EnemyName(key);
             if(name!=null&&!enemyNames.Contains(name))enemyNames.Add(name);
         }
@@ -293,7 +339,7 @@ public sealed class Vision
     }
     void Classify() {
         var text=String.Join("|",lines.Select(q=>q.text));
-        bool opening=Regex.IsMatch(text,"确认本局|核心[明盟]约|附加[明盟]约|特训敌人|禁用干员|敌方领袖|对局详情");
+        bool opening=Regex.IsMatch(text,"确认本局|核心[明盟]约|附加[明盟]约|特训敌人|禁用干员|敌方领袖|对局详情|本局信息");
         scene=opening?"opening":Regex.IsMatch(text,"商店|刷新|冻结|收起")?"shop":
             Regex.IsMatch(text,"回合|剩余可放置|准备就绪|休息一下|战斗中|整备区")?"board":"unknown";
         round=Numeric(@"(?:第|回合)[：:]?(\d{1,2})",20);
@@ -301,10 +347,12 @@ public sealed class Vision
         money=Numeric(@"(?:资金|金币|持有金)[：:]?(\d{1,4})",9999);
         foreach(var line in lines) {
             var clean=Clean(line.text);
-            if(line.x>1170 || clean.Contains("领袖")||clean.Contains("特训敌人")||
+            if(line.x>1170&&opening || clean.Contains("领袖")||clean.Contains("特训敌人")||
+               opening&&clean.Contains("敌人")||
                opening&&clean.Contains("假想敌")) {
                 foreach(var b in db.bosses) if(clean.Contains(Clean(b))) boss=b;
-                foreach(var t in db.enemies) if(clean.Contains(t)&&(clean.Contains("特训")||clean==t)) training.Add("特训敌人·"+t);
+                foreach(var t in db.enemies)
+                    if(clean.EndsWith("敌人"+t)||clean=="特训"+t||clean==t&&text.Contains("特训"))training.Add("特训敌人·"+t);
             }
             foreach(var m in db.maps) if(clean.Contains(Clean(m))) map=m;
             if(opening && line.cx<1340) {
@@ -900,7 +948,8 @@ public sealed class Vision
     }
     object Output(){
         return new {
-            width,height,scene,round,money,level,upgrade,boss,map,enemies=training.ToArray(),
+            width,height,scene,starting,round,money,level,upgrade,boss,map,enemies=training.ToArray(),
+            visiblePacts=activePacts.ToArray(),
             strategy,strategySource,strategyCandidates=strategyCandidates.ToArray(),enemyNames=enemyNames.ToArray(),
             covenants=pacts.Select(p=>new {name=p.Key,incomplete=p.Value}).ToArray(),
             banned=banned.Distinct().ToArray(),
@@ -937,9 +986,12 @@ public sealed class Vision
         return sides?new Rectangle(margin,0,content,h):new Rectangle(0,margin,w,content);
     }
     public static object Run(Bitmap image) {
+        return Run(image,false);
+    }
+    public static object Run(Bitmap image,bool inspectPanels) {
         if(image==null||(long)image.Width*image.Height>36000000||image.Width<320||image.Height<180)
             throw new InvalidDataException("请使用游戏的完整截图，推荐 1920×1080。");
-        return new Vision(image).Output();
+        return new Vision(image,inspectPanels).Output();
     }
     public static object Run(string path) {
         if(!File.Exists(path))throw new FileNotFoundException("截图文件已不存在。");

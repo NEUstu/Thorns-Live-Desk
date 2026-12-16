@@ -18,6 +18,7 @@ function faces(a,b){
 
 function create(db,damageData,maps){
   const match=matchFactory(db), tide=tideFactory(db);
+  const bosses=node?require('./boss.js')(db):root.Boss;
   const strategies=new Map(db.strategies.map(s=>[s.id,s]));
   const pacts=new Map(db.pacts.map(p=>[p.name,p]));
   const stackable=new Set(db.pacts.map(p=>p.name).filter(k=>!['协防干员','绝技','独行','调和'].includes(k)));
@@ -105,7 +106,7 @@ function create(db,damageData,maps){
     const choices=db.strategies.filter(s=>s.id!==c.strategy&&!s.inactiveModes.includes(c.mode)&&
       (!offered.size||offered.has(s.id)||offered.has(s.name))).map(appraise)
       .sort((a,b)=>b.score-a.score).slice(0,3);
-    return {current:current?appraise(current):null,choices,hint:offered.size?'按候选与编队匹配，实际可选项以游戏为准':'按编队推荐，未核对本局候选和解锁情况'};
+    return {current:current?appraise(current):null,choices,hint:offered.size?'按这把的候选和阵容排':'按阵容排，未核对候选和解锁情况'};
   }
 
   function stackAdvice(c,field,active,casts){
@@ -242,11 +243,11 @@ function create(db,damageData,maps){
       if(combo)reasons.push(combo);
       else{
         if(duplicate)reasons.push((benchCard?'已在整备区':deployed.has(name)?'已上场':'已有')+'，同名不重复计数');
-        else if(benefit.closes)reasons.push((full?'保留原成员时可激活':'上阵激活')+pact+'（差 '+benefit.gap+' 人）');
+        else if(benefit.closes)reasons.push((full?'不拆队可开':'上阵激活')+pact+'（差 '+benefit.gap+' 人）');
         else if(benefit.gap)reasons.push(pact+'还差 '+benefit.gap+' 人，上阵后差 '+(benefit.gap-benefit.added)+' 人');
         else reasons.push(pact+'已激活');
         if(effect)reasons.push(effect);
-        else if(!benefit.closes)reasons.push('补齐目标盟约成员，不直接叠层');
+        else if(!benefit.closes)reasons.push('凑人数，不能单叠');
       }
       // Compare just the specialised trigger at the same cast count. The result
       // is conditional on the ledger's suggested positions, never a screen read.
@@ -265,7 +266,7 @@ function create(db,damageData,maps){
           gain=test.total-(stack.enabled&&stack.pact===pact?stack.total:0);
           if(gain>0){
             score+=Math.min(25,2*gain);
-            reasons.unshift('按建议站位，'+setup.lead+'开技 '+setup.times+' 次，'+pact+'多 '+gain+' 层');
+            reasons.unshift('按推荐站位，'+setup.lead+'开技 '+setup.times+' 次，'+pact+'多 '+gain+' 层');
           }else if(combo){
             score-=55;
             reasons.push('按当前开技次数无额外收益');
@@ -273,7 +274,7 @@ function create(db,damageData,maps){
         }
       }
       if(upgrade){score+=26;reasons.push('已有两张，可合成精锐')}
-      if(full&&!duplicate){score-=instant?0:18;reasons.push('满员，换人前核对盟约')}
+      if(full&&!duplicate){score-=instant?0:18;reasons.push('满员，留意断羁绊')}
       if(!card&&level&&op.tier>level){score-=32;reasons.push('高于当前调度等级')}
       if(affordable===false){score-=180;reasons.push('还差 '+(price-budget)+' 资金')}
       if(c.marked.includes(name))score+=8;
@@ -285,7 +286,7 @@ function create(db,damageData,maps){
     for(const card of shop)if(card.kind!=='equipment'&&supply.has(card.name))evaluate(supply.get(card.name),card);
     for(const spec of supply.values())evaluate(spec);
     const rank=(a,b)=>Number(a.affordable===false)-Number(b.affordable===false)||b.score-a.score||a.price-b.price||a.slot-b.slot;
-    const hint=(shop.length?(listed.length?'按单件独立比较，购买后再核对余额':'未见适合叠层的新增干员'):'等待商店读数，以下为缺员建议')+
+    const hint=(shop.length?(listed.length?'按单张算钱':'这波没刷到叠层牌'):'下次刷店留意')+
       (budget==null?' · 资金未知':' · 可用 '+budget+' 资金')+' · 缺员按参考价';
     return {shop:listed.sort(rank),missing:missing.sort(rank).slice(0,5),hint};
   }
@@ -353,13 +354,14 @@ function create(db,damageData,maps){
       const lead=db.bosses.find(b=>id===b.enemyId||id===b.enemyId+'_2');
       const hpRow=lead?.hp.find(x=>x.mode===c.mode);
       const bossHp=hpRow?.[id===lead?.enemyId?'hp':'coreHp'];
+      const profile=lead&&bosses.read(lead.name,c.mode,id!==lead.enemyId);
       const detail=[flying?'飞行':'地面',item?.damage?.join('/')||'',
         traits.invisible?'隐匿':'',traits.minBlock?'阻挡需 '+traits.minBlock:'',
         traits.blockCost?'占 '+traits.blockCost+' 阻挡':'',traits.regen?'再生':'',
         traits.refraction?'折射':'',traits.unblockedTaken?'未阻挡减伤':'',item?.abilities?.[0]||''].filter(Boolean);
       return {id,name:stat.name,count,hp:bossHp||Math.round(stat.hp*(buff?.[1]??1)),
-        atk:Math.round(stat.atk*(buff?.[0]??1)),def:stat.def,res:stat.res,flying,
-        trait:detail.join(' · '),observed:seen.includes(stat.name),leader:!!lead};
+        atk:profile?.atk??Math.round(stat.atk*(buff?.[0]??1)),def:profile?.def??stat.def,res:profile?.res??stat.res,flying,
+        trait:profile?profile.type+' · '+profile.skill:detail.join(' · '),observed:seen.includes(stat.name),leader:!!lead};
     };
     function standalone(hint){
       if(!seen.length)return {...wave,hint};
