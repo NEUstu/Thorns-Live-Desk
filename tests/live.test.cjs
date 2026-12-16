@@ -59,6 +59,56 @@ test('连接、未出首帧、空帧、过期、暂停和最小化不误报同�
     assert.equal(live.status({...ok,...props},m,t).good,false);
   }
   assert.equal(frame({lines:[]}).useful,false);
+  assert.equal(frame({lines:[{text:'敌人列表'}]}).useful,false);
   assert.equal(frame({visiblePacts:['坚守']}).useful,true);
   assert.equal(frame({enemyNames:['源石虫']}).useful,true);
+});
+
+test('确认开局需要独占标记和连续两帧，保留手工阵容与首帧识别到的情报',()=>{
+  const s=api.sanitize({round:6,bank:{6:4},level:5,money:9,bans:['真言'],strategy:'band_amiya',
+    owned:{棘刺:1},layers:{坚守:20},lineup:['蓝毒'],enemies:['重装防御者'],boss:'矩兽'});
+  const first={scene:'opening',starting:true,covenants:[{name:'炎',incomplete:true}],
+    banned:['泡泡'],boss:'假想敌：鳍',enemies:['特训敌人·元素']};
+  assert.deepEqual(frame(first,null,s).patch,{});
+  const next={scene:'opening',starting:true,banned:['锏'],enemies:['特训敌人·隐匿']};
+  const {newGame,patch}=frame(next,first,s);
+  assert.equal(newGame,true);
+  const updated=api.sanitize({...s,...patch});
+  assert.equal(updated.lineup[0].name,'蓝毒');
+  assert.deepEqual(updated.bans,['泡泡','锏']);
+  assert.deepEqual(updated.enemies,['特训敌人·元素','特训敌人·隐匿']);
+  assert.deepEqual(updated.incomplete,['炎']);
+  assert.equal(updated.boss,'假想敌：鳍');
+  assert.equal(updated.round,1);
+  assert.equal(updated.level,null);
+  assert.equal(updated.money,null);
+  assert.equal(updated.strategy,'');
+  assert.deepEqual(updated.owned,{});
+  assert.deepEqual(updated.layers,{});
+  assert.equal(frame(next,next,updated).newGame,false);
+  const details={...first,starting:false};
+  const viewed=frame(details,details,s);
+  assert.equal(viewed.newGame,false);
+  assert.equal(viewed.patch.round,undefined);
+  assert.deepEqual(viewed.patch.bans,['真言','泡泡']);
+});
+
+test('中途查看情报保留当前干员和盟约，换回合清掉旧敌人和位置',()=>{
+  const shop={scene:'shop',round:3,money:5,shop:[{name:'蓝毒'}],units:[{name:'棘刺'}],
+    visiblePacts:['坚守'],counts:{坚守:12},strategy:'band_prepfin',map:'m06'};
+  const overlay={scene:'opening',covenants:[{name:'炎',incomplete:true}],enemyNames:['高能源石虫'],boss:'矩兽',shop:[],units:[]};
+  const viewing=live.merge(shop,overlay);
+  assert.deepEqual(viewing.units,shop.units);
+  assert.deepEqual(viewing.shop,[]);
+  assert.deepEqual(viewing.visiblePacts,['坚守']);
+  assert.equal(viewing.round,3);
+  assert.equal(viewing.strategy,'band_prepfin');
+  const swapped=live.merge(viewing,{scene:'board',round:4,units:[]});
+  assert.deepEqual(swapped.units,[]);
+  assert.equal(swapped.enemyNames,undefined);
+  assert.deepEqual(swapped.covenants,overlay.covenants);
+  assert.equal(swapped.boss,'矩兽');
+  const old=api.sanitize({round:3,enemies:['特训敌人·飞行','重装防御者']});
+  assert.deepEqual(frame(overlay,null,old).patch.enemies,['特训敌人·飞行','高能源石虫']);
+  assert.deepEqual(frame({round:4},{round:4},old).patch.enemies,['特训敌人·飞行']);
 });

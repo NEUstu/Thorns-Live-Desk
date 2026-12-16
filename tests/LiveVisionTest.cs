@@ -17,6 +17,7 @@ class LiveVisionTest {
         public string strategy {get;set;}
         public string strategySource {get;set;}
         public string[] strategyCandidates {get;set;}
+        public string[] enemyNames {get;set;}
     }
     static readonly JavaScriptSerializer json=new JavaScriptSerializer();
     static int checks;
@@ -29,6 +30,22 @@ class LiveVisionTest {
     }
     static Reading Read(Bitmap frame) {
         return json.Deserialize<Reading>(json.Serialize(Vision.Run(frame)));
+    }
+    static void Panel(Bitmap original) {
+        using(var frame=(Bitmap)original.Clone()) {
+            using(var g=Graphics.FromImage(frame))
+            using(var font=new Font("Microsoft YaHei",32,GraphicsUnit.Pixel)){
+                g.FillRectangle(Brushes.Black,290,120,1240,550);
+                g.DrawString("本轮敌人",font,Brushes.White,415,140);
+                g.DrawString("重装防御者",font,Brushes.White,415,244);
+                g.DrawString("高能源石虫",font,Brushes.White,415,348);
+            }
+            var panel=json.Deserialize<Reading>(json.Serialize(Vision.Run(frame,true)));
+            Assert(panel.scene=="shop"&&panel.shop.Length==5&&panel.money==6&&panel.round==7,"panel leaves HUD visible");
+            Assert(panel.enemyNames.Contains("重装防御者")&&panel.enemyNames.Contains("高能源石虫"),"overlay on shop");
+            Assert(panel.strategy=="band_prepfin","strategy beside panel");
+            Assert(Read(original).enemyNames.Length==0,"panel dismissed");
+        }
     }
     static void Borders(Bitmap original) {
         foreach(var size in new[]{new Size(1680,720),new Size(1280,800)}) {
@@ -81,6 +98,7 @@ class LiveVisionTest {
         using(var board=Fixture("prep-ready-1920x1080")) {
             Borders(shop);
             Replay(shop,true);
+            Panel(shop);
             var price=new Rectangle(1774,775,50,34);
             using(var g=Graphics.FromImage(shop))
                 g.DrawImage(board,price,new Rectangle(1788,806,45,31),GraphicsUnit.Pixel);

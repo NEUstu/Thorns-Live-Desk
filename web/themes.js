@@ -1,11 +1,16 @@
 'use strict';
-const portraits={
-  thorns:['近卫棘刺','锋潮','黑金 · 金色锋线','#e5ad44'],
-  lappland:['荒芜拉普兰德','月下狼影','紫晶 · 菱形切角','#a47bea'],
-  texas:['缄默德克萨斯','叙拉古雨夜','靛蓝 · 绯红细边','#dd6679'],
-  yato:['麒麟R夜刀','雪岭雷光','冰蓝 · 电光折角','#62cfe8'],
-  hongxue:['鸿雪','雪原来信','玫瑰 · 双线信笺','#de7a98']
-};
+const portraits=Object.fromEntries([
+  ['thorns','char_293_thorns@boc#8','#e5ad44'],
+  ['thorn2','char_1039_thorn2#1','#445ee0'],
+  ['lappland','char_1038_whitw2#1','#a47bea'],
+  ['texas','char_1028_texas2#1','#dd6679'],
+  ['yato','char_1029_yato2#1','#62cfe8'],
+  ['hongxue','char_4055_bgsnow#1','#de7a98']
+].map(([id,skinId,color])=>{
+  const op=DB.ops.find(o=>o.skins?.some(k=>k.id===skinId));
+  const skin=op.skins.find(k=>k.id===skinId);
+  return [id,[op.name,skin.name,op.profession+' · '+op.subProfession,color,skinId]];
+}));
 const avatar=name=>name==='thorns'?'/assets/thorns.png':'/assets/themes/'+name+'.png';
 let authorInfo={},photo=null,eggCounter=0;
 function paintTheme(){
@@ -31,9 +36,10 @@ function themeStrip(){
     b('theme',`<img src="${avatar(id)}" alt=""><strong>${name}</strong><small>${subtitle}</small><i style="background:${c}"></i>`,id,prefs.theme===id?'chosen':'',desc)).join('')}</div>`;
 }
 function showPalette(){
-  dialog('角色主题',`<div class="fl"><p>点击头像切换角色与配色，自动保存在本机。</p>${b('theme','恢复棘刺','thorns','primary')}</div>
+  dialog('角色主题',`<div class="fl"><p>点头像换主题</p>${b('theme','恢复棘刺','thorns','primary')}</div>
     <div id="palette">${themeStrip()}</div>
-    <div class="themeFocus"><img src="${avatar(prefs.theme)}" alt=""><div><h2>${portraits[prefs.theme][0]}</h2><b>${portraits[prefs.theme][1]}</b><p>${portraits[prefs.theme][2]}</p></div></div>
+    <div class="themeFocus"><img src="${avatar(prefs.theme)}" alt=""><div><h2>${portraits[prefs.theme][0]}</h2><b>${portraits[prefs.theme][1]}</b><p>${portraits[prefs.theme][2]}</p></div>
+    <img class="outfit" src="/assets/skins/${encodeURIComponent(portraits[prefs.theme][4])}.webp" alt="游戏内头像"></div>
     <div class="fl"><small>ver3.2.5　·　棘刺是一直在C的</small>${b('close','完成','','softbtn')}</div>`,true);
 }
 function messageData(){
@@ -47,7 +53,7 @@ function trustedLink(url){
 }
 function notes(){
   const {name,note,promo,url}=messageData(),link=trustedLink(url);
-  return `<aside class="panel notebook"><div class="fl"><h3>作者留言　<small>${str(name)}</small></h3>${b('editNotes','编辑','','plain')}</div>
+  return `<aside class="panel notebook"><div class="fl"><h3>作者碎碎念　<small>${str(name)}</small></h3>${b('editNotes','编辑','','plain')}</div>
     <p>${str(note||'今天的稿纸还空着。')}</p>
     ${promo?`<div class="promotion"><small>推广</small>${link?`<a target="_blank" rel="noopener noreferrer" href="${str(link)}">${str(promo)} ↗</a>`:str(promo)}</div>`:''}</aside>`;
 }
@@ -81,8 +87,7 @@ function whoCarries(){
   const line=lines[eggCounter++%lines.length];
   dialog('谁在 C？',`<div class="meme"><img src="/assets/thorns.png" alt="锋潮棘刺"><h2>棘刺是一直在 C 的</h2>
    <p>${str(line)}</p></div><div class="fl"><b>本次试算</b><strong>${main?str(main)+'　'+amount(boss.rows[0].damage)+' 伤害':'等一位上场干员'}</strong></div>
-   <small>玩家自制弹幕梗，灵感来自逗比寒MillerRHan 的棘刺直播集锦。仅供一乐，不改变试算。</small>
-   <div class="fl">${b('egg','再来一句','','softbtn')}${b('burst','看真实试算','','primary')}</div>`);
+   <div class="fl">${b('egg','再来一句','','softbtn')}${b('burst','看输出占比','','primary')}</div>`);
 }
 function sharePhoto(data){
   photo=data;

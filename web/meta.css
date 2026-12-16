@@ -1,0 +1,48 @@
+.metaBoard{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere}
+.metaBoard .metaLine,.metaTabs,.metaCards,.metaCards span,.metaCard summary{display:flex;align-items:center;gap:6px}
+.metaBoard .metaLine{justify-content:space-between;flex-wrap:wrap}
+.metaBoard button{font-size:12px;padding:5px 10px}
+.metaTabs{flex-wrap:wrap}
+.metaTabs .chosen{color:white;background:var(--sea)}
+.metaIntro{color:white;background:linear-gradient(115deg,var(--deep),var(--wave));border-radius:var(--cut);padding:6px 11px;font-size:13px}
+.metaIntro .plain{color:var(--gold);padding:2px 4px}
+.metaIntro .plain:hover{background:#ffffff1a}
+.metaHelp summary,.metaWait summary{font-size:12px}
+.metaHelp p,.metaWait p,.metaEmpty{font-size:12px;line-height:1.6;margin:5px 0}
+.metaBoard details[open]>*{margin-bottom:0}
+.metaGroup{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px}
+.metaTier{display:grid;place-content:center;font-size:14px;border-radius:var(--cut);text-align:center;color:#382128}
+.metaTier.tier0{background:#ae3447;color:white;font-size:20px}
+.metaTier.tier1{background:#ffae80}
+.metaTier.tier2{background:#ffe293}
+.metaTier.tier3{background:#e2ecbd}
+.metaTier.tier4{background:#c4e3ef}
+.metaItems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:start}
+.metaCard{border:1px solid var(--line);border-radius:var(--cut);background:var(--light);min-width:0}
+.metaCard[open]{grid-column:1/-1;border-color:var(--trim);background:#fff}
+.metaCard summary{padding:7px;text-align:left;min-height:55px;color:var(--ink);list-style:none}
+.metaCard summary:hover,.metaCard[open] summary{background:var(--foam);border-radius:var(--cut)}
+.metaCard summary::after{content:'+';margin-left:auto;color:var(--sea)}
+.metaCard[open] summary::after{content:'−'}
+.metaCard summary span{display:grid;min-width:0;font-size:13px}
+.metaCard .face{width:33px;height:33px;flex:none}
+.metaCard small{font-size:11px}
+.metaDetail{display:grid;gap:5px;padding:9px 12px}
+.metaDetail p{line-height:1.55;color:var(--ink)}
+.metaCards{flex-wrap:wrap}
+.metaCards span{padding:3px 8px 3px 3px;border-radius:8px;font-size:12px;font-weight:650;background:var(--light)}
+.metaCards span.metaOwned{color:var(--sea);background:var(--foam)}
+.metaCards .metaOwned:after{content:'✓'}
+@media(max-width:745px){
+  .metaItems{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metaGroup{grid-template-columns:51px minmax(0,1fr)}
+  .metaBoard button{padding:4px 8px}
+  .metaTier{font-size:12px}
+}
+@media(max-width:482px){
+  .metaItems{grid-template-columns:minmax(0,1fr)}
+  .metaGroup{grid-template-columns:45px minmax(0,1fr)}
+  .metaCard summary{padding:5px 8px;min-height:47px}
+  .metaBoard button{padding:5px 6px}
+  .metaDetail{padding:8px}
+}

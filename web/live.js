@@ -3,6 +3,8 @@
 (function(root){
 const numeric=['round','money','level','upgrade'];
 const clean=t=>String(t||'').replace(/[\s·：:【】「」。，]/g,'');
+const choosing=/选择策略|策略选择|可选策略|挑选策略|更换策略|策略候选/;
+const choosingCard=r=>r.lines?.some(l=>choosing.test(clean(l.text).replace('已选择策略','已选策略')));
 function strategies(db,lines){
   const words=(lines||[]).map(l=>clean(l.text));
   if(!words.some(t=>/策略/.test(t)))return [];
@@ -13,15 +15,46 @@ function readFrame(db,r){
   const observed=!!(r.round||r.level||r.money!=null||r.upgrade!=null||r.map||r.boss||r.covenants?.length||
       r.banned?.length||r.shop?.length||r.units?.length||r.enemies?.length||Object.keys(r.counts||{}).length);
   const enemy=r.lines?.some(l=>/敌人列表|敌方情报|本回合敌人|敌人信息/.test(l.text));
-  const useful=observed||!!candidates.length||enemy||!!r.strategy||!!r.enemyNames?.length||!!r.visiblePacts?.length;
-  const scene=candidates.length>1?'策略选择':({opening:'开局',shop:'商店',board:'战场'})[r.scene]||
+  const useful=observed||!!candidates.length||!!r.strategy||!!r.enemyNames?.length||!!r.visiblePacts?.length;
+  const scene=candidates.length>1||choosingCard(r)?'策略选择':({opening:r.starting?'开局':'本局信息',shop:'商店',board:'战场'})[r.scene]||
     (candidates.length||r.strategy?'策略':enemy||r.enemyNames?.length?'敌情':useful?'对局':'未识别');
   return {candidates,scene,useful};
 }
+function merge(last,r){
+  if(!last)return r;
+  const current={...r};
+  const samePanel=r.starting&&last.starting;
+  if(r.starting&&!samePanel)return current;
+  if(!current.boss)current.boss=last.boss;
+  if(!current.strategy&&!choosingCard(r)&&!r.strategyCandidates?.length)current.strategy=last.strategy;
+  for(const k of ['banned','enemies'])current[k]=[...new Set([...(last[k]||[]),...(r[k]||[])])];
+  const pacts=new Map((last.covenants||[]).map(p=>[p.name,p]));
+  for(const pact of r.covenants||[])pacts.set(pact.name,pact);
+  current.covenants=Array.from(pacts.values());
+  // Overlays can hide the board while still showing fresh enemy or pact details.
+  // Never reuse a previous shop, or a previous round's positions.
+  if(!samePanel&&!['shop','board'].includes(r.scene)&&(!r.round||r.round===last.round)){
+    for(const k of [...numeric,'counts','map'])if(current[k]==null||current[k]==='')current[k]=last[k];
+    for(const k of ['units','visiblePacts','enemyNames'])if(!current[k]?.length)current[k]=last[k]||[];
+  }
+  return current;
+}
 function processFrame(db,api,s,r,prior){
   const info=readFrame(db,r);
-  const patch=info.useful?api.readPatch(s,r,true):{};
-  if(!r.strategy&&(info.candidates.length>1||r.lines?.some(l=>/选择策略|策略选择|可选策略/.test(clean(l.text)))))delete patch.strategy;
+  const progressed=s.round>1||Object.keys(s.bank).length>0||Object.keys(s.owned).length>0;
+  const fresh=r.starting&&r.scene==='opening'&&progressed;
+  const newGame=!!(fresh&&prior?.starting&&prior.scene==='opening'&&
+    (prior.covenants?.length||r.covenants?.length||prior.boss||r.boss)&&(!prior.boss||!r.boss||prior.boss===r.boss));
+  if(fresh&&!newGame)return {...info,newGame:false,patch:{},pending:[]};
+  let patch=info.useful?api.readPatch(s,r,true):{};
+  if(newGame){
+    const blank=api.blank();
+    const reset={};
+    for(const k of [...numeric,'spend','boss','strategy','map','bank','bans','incomplete','enemies','layers','owned','started'])reset[k]=blank[k];
+    patch={...reset,...api.readPatch(blank,merge(prior,r),true)};
+    return {...info,newGame,patch,pending:[]};
+  }
+  if(!r.strategy&&(info.candidates.length>1||choosingCard(r)))delete patch.strategy;
   const pending=[];
   // Do not couple round and currency confirmation to an unchanged six-slot shop.
   for(const k of numeric){
@@ -37,7 +70,9 @@ function processFrame(db,api,s,r,prior){
     const round=patch.round||s.round;
     if(s.bank[round]==null)patch.bank={...s.bank,[round]:patch.money};
   }
-  return {...info,patch,pending};
+  if(patch.round!=null&&patch.round!==s.round&&!r.enemyNames?.length&&!r.enemies?.length&&s.enemies.some(x=>!x.startsWith('特训敌人')))
+    patch.enemies=s.enemies.filter(x=>x.startsWith('特训敌人'));
+  return {...info,newGame,patch,pending};
 }
 function project(api,s,r){
   if(!r)return {state:s,seen:0};
@@ -72,6 +107,6 @@ function status(sys,metric,now){
   if(!metric.useful)return result('未读到数据',metric.hint||'切到开局信息、商店或休整画面');
   return result('同步中 · '+metric.scene,last,true);
 }
-const live={processFrame,readFrame,project,status};
+const live={processFrame,readFrame,merge,project,status};
 if(typeof module!=='undefined')module.exports=live;else root.Live=live;
 })(globalThis);
