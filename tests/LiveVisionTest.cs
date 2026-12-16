@@ -8,11 +8,13 @@ using System.Linq;
 using System.Web.Script.Serialization;
 
 class LiveVisionTest {
-    class Card { public string name {get;set;} public int slot {get;set;} }
+    class Card { public string name {get;set;} public int slot {get;set;} public int x {get;set;} public int w {get;set;} }
     class Reading {
         public string scene {get;set;}
         public int? round {get;set;}
         public int? money {get;set;}
+        public int? level {get;set;}
+        public object[] units {get;set;}
         public Card[] shop {get;set;}
         public string strategy {get;set;}
         public string strategySource {get;set;}
@@ -30,6 +32,29 @@ class LiveVisionTest {
     }
     static Reading Read(Bitmap frame) {
         return json.Deserialize<Reading>(json.Serialize(Vision.Run(frame)));
+    }
+    static Reading TextScreen(params string[] rows){
+        using(var frame=new Bitmap(1920,1080)){
+            using(var g=Graphics.FromImage(frame))
+            using(var font=new Font("Microsoft YaHei",32,GraphicsUnit.Pixel)){
+                g.Clear(Color.FromArgb(25,28,32));
+                for(int i=0;i<rows.Length;i++)g.DrawString(rows[i],font,Brushes.White,415,140+i*96);
+            }
+            return Read(frame);
+        }
+    }
+    static void UnrelatedPages(){
+        foreach(var label in new[]{"剩余可放置","战斗中","本回合结束时"}){
+            var r=TextScreen(label,"棘刺","蓝毒","LV.4","第7名");
+            Assert(r.scene=="unknown"&&r.units.Length==0&&r.round==null&&r.money==null&&r.level==null,
+                "ordinary battle or description: "+label);
+        }
+        var summary=TextScreen("规程","最佳卫戍奖杯","每日10:00完成昨日数据更新","卫戍成就","特殊称号",
+            "回合7","LV.3","棘刺","当前策略：强制休整");
+        Assert(summary.scene=="unknown"&&summary.units.Length==0&&summary.round==null&&summary.level==null&&
+            summary.strategy==""&&summary.strategyCandidates.Length==0,"season summary is not a live match");
+        var live=TextScreen("回合7","战斗中","资金23","LV.15");
+        Assert(live.scene=="board"&&live.round==7&&live.level==null,"live round and operator level");
     }
     static void Panel(Bitmap original) {
         using(var frame=(Bitmap)original.Clone()) {
@@ -60,6 +85,28 @@ class LiveVisionTest {
                     g.DrawImage(original,viewport);
                 }
                 Assert(Vision.Viewport(frame)==full,"native viewport");
+            }
+        }
+    }
+    static void WideHud(Bitmap original,bool open) {
+        const int width=2558,height=1324;
+        var expected=Read(original);
+        int content=(int)Math.Round(height*16.0/9);
+        using(var wide=new Bitmap(width,height)) {
+            using(var g=Graphics.FromImage(wide)){
+                g.Clear(Color.DarkSlateGray);
+                g.DrawImage(original,new Rectangle(width-content,0,content,height));
+                g.SetClip(new Rectangle(0,0,width,205));
+                g.DrawImage(original,new Rectangle((width-content)/2,0,content,height));
+            }
+            var r=Read(wide);
+            Assert(r.scene==expected.scene&&r.round==7&&r.money==expected.money,"native wide round and funds");
+            Assert(r.strategy==expected.strategy,"native wide strategy icon");
+            if(open){
+                Assert(r.shop.Select(c=>c.name).SequenceEqual(expected.shop.Select(c=>c.name)),
+                    "native wide cards: "+String.Join(" ",r.shop.Select(c=>c.name))+" vs "+String.Join(" ",expected.shop.Select(c=>c.name)));
+                Assert(r.shop.Zip(expected.shop,(a,b)=>Math.Abs(a.x-(width-content+b.x*content/1920.0))<2&&
+                    Math.Abs(a.w-b.w*content/1920.0)<2).All(ok=>ok),"native wide card bounds");
             }
         }
     }
@@ -94,9 +141,12 @@ class LiveVisionTest {
         }
     }
     public static int Main() {
+        UnrelatedPages();
         using(var shop=Fixture("field-411-m06-duplicates"))
         using(var board=Fixture("prep-ready-1920x1080")) {
             Borders(shop);
+            WideHud(shop,true);
+            WideHud(board,false);
             Replay(shop,true);
             Panel(shop);
             var price=new Rectangle(1774,775,50,34);

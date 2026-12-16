@@ -18,6 +18,7 @@ public sealed class Vision
 {
     const int W = 1920, H = 1080;
     readonly int width, height;
+    bool rightAnchored;
     readonly int[] rgb = new int[W*H];
     readonly List<Box> lines = new List<Box>();
     readonly List<Box> units = new List<Box>();
@@ -148,8 +149,37 @@ public sealed class Vision
     public static void WarmUpOcr() {
         using(var blank=new Bitmap(320,180))Ocr.Words(blank);
     }
+    void Pixels(Bitmap image) {
+        var data=image.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
+        try {
+            if(data.Stride==W*4)Marshal.Copy(data.Scan0,rgb,0,rgb.Length);
+            else for(int y=0;y<H;y++)Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),rgb,y*W,W);
+        } finally {image.UnlockBits(data);}
+    }
+    // Native wide clients keep the round centred, but pin the shop and strategy
+    // to the right edge. Full-screen OCR and field detection still use the full image.
+    bool WideHud(Bitmap source) {
+        int span=I(height*(double)W/H);
+        if(width-span<8)return false;
+        using(var hud=new Bitmap(W,H,PixelFormat.Format32bppRgb)){
+            using(var g=Graphics.FromImage(hud)){
+                g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
+                var dst=new Rectangle(0,0,W,H);
+                g.DrawImage(source,dst,new Rectangle(width-span,0,span,height),GraphicsUnit.Pixel);
+                g.SetClip(new Rectangle(0,0,W,180));
+                g.DrawImage(source,dst,new Rectangle((width-span)/2,0,span,height),GraphicsUnit.Pixel);
+            }
+            Pixels(hud);
+        }
+        return true;
+    }
     Vision(Bitmap source,bool inspectPanels) {
         width=source.Width;height=source.Height;
+        bool wide=WideHud(source);
+        rightAnchored=wide;
+        if(wide&&!ReadShop()){rightAnchored=false;lines.Clear();}
+        if(rightAnchored&&!inspectPanels){ReadIntel();return;}
         using(var resized=width==W&&height==H?null:new Bitmap(W,H,PixelFormat.Format32bppRgb)) {
             var image=resized??source;
             if(resized!=null)using(var g=Graphics.FromImage(image)) {
@@ -157,14 +187,14 @@ public sealed class Vision
                 g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.DrawImage(source,new Rectangle(0,0,W,H),new Rectangle(0,0,width,height),GraphicsUnit.Pixel);
             }
-            var data=image.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
-            try {
-                if(data.Stride==W*4)Marshal.Copy(data.Scan0,rgb,0,rgb.Length);
-                else for(int y=0;y<H;y++)Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),rgb,y*W,W);
-            } finally {image.UnlockBits(data);}
-            if(!ReadShop()) {
+            if(!rightAnchored)Pixels(image);
+            if(!rightAnchored&&!ReadShop()) {
                 lines.AddRange(Ocr.Words(image));
                 Classify();
+                if(wide&&(scene=="board"||scene=="shop")){
+                    WideHud(source);
+                    ReadBoard();
+                }
             } else if(inspectPanels) {
                 // Some detail panels leave the currency and shop cards exposed.
                 var overlay=Ocr.Words(image);
@@ -173,6 +203,7 @@ public sealed class Vision
                     if(overlay.Any(l=>Regex.IsMatch(l.text,"确认本局|核心[明盟]约|附加[明盟]约|对局详情|本局禁用干员"))){
                         cards.Clear();
                         money=round=level=upgrade=null;
+                        if(rightAnchored){rightAnchored=false;Pixels(image);}
                         Classify();
                     }
                 }
@@ -339,12 +370,34 @@ public sealed class Vision
     }
     void Classify() {
         var text=String.Join("|",lines.Select(q=>q.text));
+        // The season summary can name a strategy, operators and past rounds.
+        // Keep those words out of both the image reader and the JS fallback.
+        if(Regex.IsMatch(Token(text),"最佳卫戍奖杯|完成昨日数据更新|卫戍成就|特殊称号")){
+            scene="unknown";
+            lines.Clear();
+            return;
+        }
         bool opening=Regex.IsMatch(text,"确认本局|核心[明盟]约|附加[明盟]约|特训敌人|禁用干员|敌方领袖|对局详情|本局信息");
-        scene=opening?"opening":Regex.IsMatch(text,"商店|刷新|冻结|收起")?"shop":
-            Regex.IsMatch(text,"回合|剩余可放置|准备就绪|休息一下|战斗中|整备区")?"board":"unknown";
-        round=Numeric(@"(?:第|回合)[：:]?(\d{1,2})",20);
-        level=Numeric(@"(?:调度中心|商店等级|终端等级|LEVEL|LV)\D{0,3}(\d)",6);
-        money=Numeric(@"(?:资金|金币|持有金)[：:]?(\d{1,4})",9999);
+        bool shop=Regex.IsMatch(text,"商店|刷新|冻结|收起");
+        var turn=Numeric(@"^(?:当前)?回合(?:数)?\s*[：:]?\s*(\d{1,2})(?!\d)(?:$|[/／]|战斗中|准备就绪)",20)
+            ??Numeric(@"^第\s*(\d{1,2})\s*回合(?:$|战斗中|准备就绪)",20);
+        if(turn==0)turn=null;
+        var cash=Numeric(@"(?:资金|金币|持有金)[：:]?(\d{1,4})(?!\d)",9999);
+        bool terminal=Regex.IsMatch(text,"调度中心|商店等级|终端等级");
+        bool board=turn.HasValue||terminal||Regex.IsMatch(text,"整备区|休息一下")||shop&&cash.HasValue;
+        if(!opening&&!board){
+            // Ordinary stages share the deployment counter and combat label.
+            // Require an independent HUD anchor before reading the board.
+            if(!shop&&!Regex.IsMatch(text,"回合|剩余可放置|准备就绪|战斗中"))return;
+            double scale=HudScale();
+            if(scale>0)turn=RoundAt(scale);
+            if(!turn.HasValue&&StrategyIcon()=="")return;
+        }
+        scene=opening?"opening":shop?"shop":"board";
+        round=turn;
+        level=Numeric(@"(?:调度中心|商店等级|终端等级)\D{0,3}([1-6])(?!\d)",6);
+        if(!opening&&!level.HasValue)level=Numeric(@"^(?:LEVEL|LV)\D{0,3}([1-6])$",6);
+        money=cash;
         foreach(var line in lines) {
             var clean=Clean(line.text);
             if(line.x>1170&&opening || clean.Contains("领袖")||clean.Contains("特训敌人")||
@@ -672,7 +725,7 @@ public sealed class Vision
     }
     static volatile CardSheet recent;
     List<string> CardNames(double u,bool terminal) {
-        const int stride=88;
+        int zoom=rightAnchored?3:2,stride=rightAnchored?112:88;
         var names=Enumerable.Repeat("",6).ToList();
         int columns=terminal?157:142;
         var mask=new byte[columns*26*6];
@@ -722,7 +775,7 @@ public sealed class Vision
                     using(var g=Graphics.FromImage(page)){
                         g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                         g.PixelOffsetMode=PixelOffsetMode.Half;
-                        g.DrawImage(tile,12,k*stride+24,columns*2,52);
+                        g.DrawImage(tile,12,k*stride+24,columns*zoom,26*zoom);
                     }
                 }
             }
@@ -953,7 +1006,8 @@ public sealed class Vision
             strategy,strategySource,strategyCandidates=strategyCandidates.ToArray(),enemyNames=enemyNames.ToArray(),
             covenants=pacts.Select(p=>new {name=p.Key,incomplete=p.Value}).ToArray(),
             banned=banned.Distinct().ToArray(),
-            shop=cards.Select(b=>new {name=b.text,b.kind,b.slot,x=X(b.x),y=Y(b.y),w=X(b.w),h=Y(b.h),b.price}).ToArray(),
+            shop=cards.Select(b=>new {name=b.text,b.kind,b.slot,x=rightAnchored?width-Y(W-b.x):X(b.x),y=Y(b.y),
+                w=rightAnchored?Y(b.w):X(b.w),h=Y(b.h),b.price}).ToArray(),
             units=units.Select(b=>new {name=b.text,x=X(b.x),y=Y(b.y),w=X(b.w),h=Y(b.h)}).ToArray(),
             lines=lines.Take(220).Select(b=>new {b.text,x=X(b.x),y=Y(b.y),w=X(b.w),h=Y(b.h)}).ToArray()
         };
